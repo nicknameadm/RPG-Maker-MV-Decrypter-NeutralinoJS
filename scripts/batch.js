@@ -10,6 +10,7 @@ var idleWorkers = [];
 var maxWorkers = navigator.hardwareConcurrency || 4;
 var processedCount = 0;
 var totalCount = 0;
+var failedCount = 0;
 var zipBatch = null;
 var currentMode = 'decrypt'; // 'decrypt', 'encrypt', 'restore'
 var outputMode = 'folder'; // 'folder', 'zip'
@@ -73,17 +74,30 @@ function initBatch() {
     ui.closeHelpBtn = document.getElementById('closeHelpBtn');
     ui.helpKey = document.getElementById('helpKey');
 
+    if (window.Neutralino) {
+        ui.selectFolderBtn.addEventListener('click', selectNativeFolder);
+        ui.selectFilesBtn.addEventListener('click', selectNativeFiles);
+        ui.detectKeyBtn.addEventListener('click', detectNativeKey);
+        document.getElementById('folderInput').style.display = 'none';
+        document.getElementById('fileInput').style.display = 'none';
+        document.getElementById('systemFileDetect').style.display = 'none';
+    }
+
     // Event Listeners
     ui.tabs.addEventListener('change', handleModeChange);
 
-    ui.selectFolderBtn.addEventListener('click', () => ui.folderInput.click());
+    if (!window.Neutralino) {
     ui.folderInput.addEventListener('change', handleFileSelect);
-
-    ui.selectFilesBtn.addEventListener('click', () => ui.fileInput.click());
     ui.fileInput.addEventListener('change', handleFileSelect);
 
+    if (!window.Neutralino) {
+        ui.selectFolderBtn.addEventListener('click', () => ui.folderInput.click());
+        ui.selectFilesBtn.addEventListener('click', () => ui.fileInput.click());
+    }
+    }
+
     ui.startBtn.addEventListener('click', startBatch);
-    ui.detectKeyBtn.addEventListener('click', detectKey);
+    if (!window.Neutralino) ui.detectKeyBtn.addEventListener('click', detectKey);
     ui.themeToggle.addEventListener('click', toggleTheme);
     ui.langToggle.addEventListener('click', toggleLang);
 
@@ -114,7 +128,8 @@ function initBatch() {
     ui.dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
         ui.dropZone.classList.remove('drag-over');
-        handleFileSelect(e);
+        if (window.Neutralino) loadDroppedNativeFiles(e.dataTransfer);
+        else handleFileSelect(e);
     });
 
     // Check for file protocol
@@ -126,6 +141,134 @@ function initBatch() {
 
     // Initial i18n update
     window.i18n.setLanguage(window.i18n.currentLang());
+}
+
+async function loadDroppedNativeFiles(dataTransfer) {
+    const files = [];
+    const items = Array.from(dataTransfer.items || []);
+
+    async function visitEntry(entry, relativePath = '') {
+        if (entry.isFile) {
+            await new Promise((resolve, reject) => entry.file(file => {
+                if (isSupportedResource(file.name)) {
+                    file.relativePath = relativePath || file.name;
+                    files.push(file);
+                }
+                resolve();
+            }, reject));
+            return;
+        }
+
+        if (!entry.isDirectory) return;
+        const reader = entry.createReader();
+        let entries;
+        do {
+            entries = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+            for (const child of entries) {
+                const childRelativePath = relativePath
+                    ? `${relativePath}/${child.name}`
+                    : child.name;
+                await visitEntry(child, childRelativePath);
+            }
+        } while (entries.length > 0);
+    }
+
+    try {
+        for (const item of items) {
+            const entry = item.webkitGetAsEntry?.();
+            if (!entry) continue;
+            await visitEntry(entry, entry.isDirectory ? '' : entry.name);
+        }
+
+        if (files.length === 0) {
+            for (const file of Array.from(dataTransfer.files || [])) {
+                if (!isSupportedResource(file.name)) continue;
+                file.relativePath = file.webkitRelativePath || file.name;
+                files.push(file);
+            }
+        }
+
+        batchFiles = files;
+        updateSelectedFiles();
+        if (files.length === 0) {
+            log('This desktop runtime does not expose dropped paths. Use the file or folder picker instead.');
+        }
+    } catch (error) {
+        log(`Unable to read dropped folder: ${error.message || error}`);
+    }
+}
+
+async function selectNativeFiles() {
+    const paths = await Neutralino.os.showOpenDialog('Select files', {
+        multiSelections: true,
+        filters: [{ name: 'RPG Maker resources', extensions: ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'] }]
+    });
+    if (paths?.length) await loadNativeFiles(paths);
+}
+
+async function selectNativeFolder() {
+    const rootPath = await Neutralino.os.showFolderDialog('Select a game folder');
+    if (!rootPath) return;
+    const files = [];
+    async function visit(directory, relative = '') {
+        const entries = await Neutralino.filesystem.readDirectory(directory);
+        for (const entry of entries) {
+            const fullPath = `${directory}/${entry.entry}`;
+            const relPath = relative ? `${relative}/${entry.entry}` : entry.entry;
+            if (entry.type === 'DIRECTORY') await visit(fullPath, relPath);
+            else if (isSupportedResource(entry.entry)) files.push({ path: fullPath, relativePath: relPath, name: entry.entry });
+        }
+    }
+    try {
+        await visit(rootPath);
+        batchFiles = files;
+        updateSelectedFiles();
+    } catch (error) {
+        log(`Unable to read selected folder: ${error.message || error}`);
+    }
+}
+
+function isSupportedResource(name) {
+    return ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'].includes(name.split('.').pop().toLowerCase());
+}
+
+async function loadNativeFiles(paths) {
+    batchFiles = paths.filter(path => isSupportedResource(path)).map(path => ({
+        path,
+        name: path.split(/[\\/]/).pop(),
+        relativePath: path.split(/[\\/]/).pop()
+    }));
+    updateSelectedFiles();
+}
+
+function updateSelectedFiles() {
+    ui.fileCount.textContent = `${batchFiles.length} files selected`;
+    log(`Selected ${batchFiles.length} valid files.`);
+    ui.progressBar.value = 0;
+    processedCount = 0;
+    failedCount = 0;
+    ui.previewGrid.innerHTML = '';
+}
+
+async function detectNativeKey() {
+    const paths = await Neutralino.os.showOpenDialog('Select System.json or encrypted image', {
+        multiSelections: false,
+        filters: [{ name: 'Key detection files', extensions: ['json', 'rpgmvp', 'png_'] }]
+    });
+    if (!paths?.length) return;
+    const file = await nativeFile(paths[0]);
+    Decrypter.detectEncryptionCode(new RPGFile(file, null), 16, key => {
+        if (key) {
+            ui.decryptCode.value = key;
+            log(`Key detected: ${key}`);
+            alert(`Key found: ${key}`);
+        } else alert('Key not found in file.');
+    });
+}
+
+async function nativeFile(path) {
+    const data = await Neutralino.filesystem.readBinaryFile(path);
+    return new File([data], path.split(/[\\/]/).pop());
 }
 
 function handleModeChange(e) {
@@ -216,6 +359,21 @@ async function startBatch() {
         return;
     }
 
+    if (window.Neutralino) {
+        try {
+            batchFiles = await Promise.all(batchFiles.map(async file => {
+                if (file instanceof File) return file;
+                return {
+                    ...file,
+                    buffer: await Neutralino.filesystem.readBinaryFile(file.path)
+                };
+            }));
+        } catch (error) {
+            log(`Unable to read selected files: ${error.message || error}`);
+            return;
+        }
+    }
+
     const key = ui.decryptCode.value;
 
     if (currentMode !== 'restore' && !key) {
@@ -254,8 +412,18 @@ async function startBatch() {
     outputHandle = null;
     zipBatch = null;
 
-    if (outputMode === 'folder') {
-        if ('showDirectoryPicker' in window) {
+        if (outputMode === 'folder') {
+        if (window.Neutralino) {
+            try {
+                outputHandle = await Neutralino.os.showFolderDialog('Select output folder');
+                if (!outputHandle) throw new Error('cancelled');
+            } catch (e) {
+                log(window.i18n.t('msg.cancelled'));
+                isProcessing = false;
+                ui.startBtn.disabled = false;
+                return;
+            }
+        } else if ('showDirectoryPicker' in window) {
             try {
                 outputHandle = await window.showDirectoryPicker();
             } catch (e) {
@@ -271,7 +439,7 @@ async function startBatch() {
         }
     }
 
-    if (outputMode === 'zip') {
+        if (outputMode === 'zip') {
         zipBatch = new JSZip();
     }
 
@@ -313,7 +481,7 @@ function processQueue() {
             key: currentRunConfig.key,
             header: currentRunConfig.header,
             isMz: currentRunConfig.isMz,
-            relativePath: file.webkitRelativePath || file.name
+            relativePath: file.relativePath || file.name
         });
     }
 
@@ -327,13 +495,18 @@ async function handleWorkerMessage(e) {
     const worker = e.target;
 
     if (data.status === 'success') {
-        if (outputMode === 'folder' && outputHandle) {
-            await saveFileToDisk(data.blob, data.relativePath, data.fileName);
-        } else if (zipBatch) {
-            const pathParts = data.relativePath.split('/');
-            pathParts.pop();
-            pathParts.push(data.fileName);
-            zipBatch.file(pathParts.join('/'), data.blob);
+        try {
+            if (outputMode === 'folder' && outputHandle) {
+                await saveFileToDisk(data.blob, data.relativePath, data.fileName);
+            } else if (zipBatch) {
+                const pathParts = data.relativePath.split(/[\\/]/);
+                pathParts.pop();
+                pathParts.push(data.fileName);
+                zipBatch.file(pathParts.join('/'), data.blob);
+            }
+        } catch (error) {
+            failedCount++;
+            log(`${window.i18n.t('msg.saveError')} (${data.fileName}): ${error.message || error}`);
         }
 
         if (data.fileName.endsWith('.png')) {
@@ -342,6 +515,7 @@ async function handleWorkerMessage(e) {
 
         processedCount++;
     } else {
+        failedCount++;
         log(`Error: ${data.fileName} - ${data.error}`);
         processedCount++;
     }
@@ -355,12 +529,33 @@ async function handleWorkerMessage(e) {
 }
 
 async function saveFileToDisk(blob, relativePath, fileName) {
-    if (!outputHandle) return;
-    try {
-        const pathParts = relativePath.split('/');
+    if (!outputHandle) throw new Error('No output directory was selected.');
+        const pathParts = relativePath.split(/[\\/]/);
         pathParts.pop();
         pathParts.push(fileName);
 
+        if (window.Neutralino) {
+            const safeParts = pathParts.filter(part => part && part !== '.' && part !== '..');
+            if (safeParts.length === 0) throw new Error('Invalid output file path.');
+            const destination = await Neutralino.filesystem.getJoinedPath(outputHandle, ...safeParts);
+            const parentParts = [...safeParts];
+            parentParts.pop();
+            let parent = outputHandle;
+            for (const part of parentParts) {
+                parent = await Neutralino.filesystem.getJoinedPath(parent, part);
+                try {
+                    await Neutralino.filesystem.getStats(parent);
+                } catch {
+                    try {
+                        await Neutralino.filesystem.createDirectory(parent);
+                    } catch (error) {
+                        await Neutralino.filesystem.getStats(parent);
+                    }
+                }
+            }
+            await writeNativeBlob(destination, blob);
+            return;
+        }
         let current = outputHandle;
         for (let i = 0; i < pathParts.length - 1; i++) {
             // Skip empty parts if any
@@ -371,14 +566,11 @@ async function saveFileToDisk(blob, relativePath, fileName) {
         const writable = await fileHandle.createWritable();
         await writable.write(blob);
         await writable.close();
-    } catch (e) {
-        log(`${window.i18n.t('msg.saveError')}: ${e}`);
-    }
 }
 
 function addPreview(blob, name, relativePath) {
     // Determine directory
-    const pathParts = relativePath.split('/');
+        const pathParts = relativePath.split(/[\\/]/);
     pathParts.pop(); // remove filename
     const dirName = pathParts.length > 0 ? pathParts.join('/') : 'Root';
 
@@ -429,20 +621,129 @@ function addPreview(blob, name, relativePath) {
 }
 
 function finishBatch() {
-    isProcessing = false;
-    ui.startBtn.disabled = false;
+    isProcessing = Boolean(zipBatch);
+    ui.startBtn.disabled = isProcessing;
     ui.statusText.textContent = window.i18n.t('status.done');
-    log(window.i18n.t('status.done'));
+    if (failedCount) ui.statusText.textContent += ` (${failedCount} failed)`;
+    log(failedCount
+        ? `${window.i18n.t('status.done')} (${failedCount} failed)`
+        : window.i18n.t('status.done'));
 
     workers.forEach(w => w.terminate());
     workers = [];
 
     if (zipBatch) {
-        log("Generating ZIP...");
-        zipBatch.generateAsync({ type: "blob" }).then(content => {
-            saveAs(content, "batch_output.zip");
-            log(window.i18n.t('msg.zipDownloaded'));
+        ui.progressBar.value = 0;
+        ui.progressBar.style.display = 'block';
+        ui.statusText.textContent = 'Saving ZIP: 0%';
+        log('Generating ZIP...');
+        saveBatchZip();
+    }
+}
+
+async function saveZip(blob, fileName) {
+    try {
+        if (window.Neutralino) {
+            const destination = await Neutralino.os.showSaveDialog('Save ZIP archive', {
+                defaultPath: fileName,
+                filters: [{ name: 'ZIP archive', extensions: ['zip'] }]
+            });
+            if (!destination) {
+                log(window.i18n.t('msg.cancelled'));
+                return;
+            }
+            await writeNativeBlob(destination, blob);
+        } else {
+            saveAs(blob, fileName);
+        }
+        log(window.i18n.t('msg.zipDownloaded'));
+    } catch (error) {
+        log(`${window.i18n.t('msg.saveError')}: ${error.message || error}`);
+    }
+}
+
+async function writeNativeBlob(destination, blob) {
+    const chunkSize = 1024 * 1024;
+    let firstChunk = true;
+    for (let offset = 0; offset < blob.size; offset += chunkSize) {
+        const buffer = await blob.slice(offset, offset + chunkSize).arrayBuffer();
+        if (firstChunk) {
+            await Neutralino.filesystem.writeBinaryFile(destination, buffer);
+            firstChunk = false;
+        } else {
+            await Neutralino.filesystem.appendBinaryFile(destination, buffer);
+        }
+    }
+    if (firstChunk) await Neutralino.filesystem.writeBinaryFile(destination, new ArrayBuffer(0));
+}
+
+async function saveBatchZip() {
+    let partialDestination = null;
+    let selectedDestination = null;
+    try {
+        selectedDestination = await Neutralino.os.showSaveDialog('Save ZIP archive', {
+            defaultPath: 'batch_output.zip',
+            filters: [{ name: 'ZIP archive', extensions: ['zip'] }]
         });
+        if (!selectedDestination) {
+            log(window.i18n.t('msg.cancelled'));
+            return;
+        }
+
+        partialDestination = `${selectedDestination}.incomplete`;
+        await Neutralino.filesystem.writeBinaryFile(partialDestination, new ArrayBuffer(0));
+        ui.progressBar.value = 0;
+        ui.statusText.textContent = 'Generating and writing ZIP: 0%';
+        const stream = zipBatch.generateInternalStream({ type: 'uint8array', streamFiles: true });
+        let lastProgress = 0;
+        let streamEnded = false;
+        let pendingWrites = 0;
+        await new Promise((resolve, reject) => {
+            const complete = () => {
+                if (streamEnded && pendingWrites === 0) resolve();
+            };
+            stream.on('data', (chunk, meta) => {
+                stream.pause();
+                pendingWrites++;
+                const chunkBuffer = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength);
+                const write = Neutralino.filesystem.appendBinaryFile(partialDestination, chunkBuffer);
+                write.then(() => {
+                    pendingWrites--;
+                    lastProgress = Math.max(lastProgress, meta?.percent || 0);
+                    ui.progressBar.value = lastProgress / 100;
+                    ui.statusText.textContent = `Generating and writing ZIP: ${Math.floor(lastProgress)}%`;
+                    stream.resume();
+                    complete();
+                }, reject);
+            });
+            stream.on('error', reject);
+            stream.on('end', () => {
+                streamEnded = true;
+                complete();
+            });
+            stream.resume();
+        });
+        await Neutralino.filesystem.move(partialDestination, selectedDestination);
+        partialDestination = null;
+        ui.progressBar.value = 1;
+        ui.statusText.textContent = window.i18n.t('status.done');
+        log(window.i18n.t('msg.zipDownloaded'));
+    } catch (error) {
+        ui.statusText.textContent = 'ZIP save failed.';
+        ui.progressBar.value = 0;
+        if (partialDestination) {
+            try {
+                await Neutralino.filesystem.remove(partialDestination);
+                log('Removed incomplete ZIP file.');
+            } catch (cleanupError) {
+                log(`Could not remove incomplete ZIP: ${cleanupError.message || cleanupError}`);
+            }
+        }
+        log(`${window.i18n.t('msg.saveError')}: ${error.message || error}`);
+    } finally {
+        zipBatch = null;
+        isProcessing = false;
+        ui.startBtn.disabled = false;
     }
 }
 

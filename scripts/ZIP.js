@@ -55,8 +55,36 @@ ZIP.prototype.save = function() {
 
 	// Download ZIP
 	if(addedFiles > 0) {
-		jsZip.generateAsync({type: 'blob'}).then(function(blob) {
-			saveAs(blob, 'RPG-Files.zip');
+		jsZip.generateAsync({type: 'blob'}).then(async function(blob) {
+			if (window.Neutralino) {
+				let destination = null;
+				try {
+					destination = await Neutralino.os.showSaveDialog('Save ZIP archive', {
+						defaultPath: 'RPG-Files.zip',
+						filters: [{ name: 'ZIP archive', extensions: ['zip'] }]
+					});
+					if (destination) {
+						const partialPath = destination + '.incomplete';
+						await Neutralino.filesystem.writeBinaryFile(partialPath, new ArrayBuffer(0));
+						const chunkSize = 1024 * 1024;
+						for (let offset = 0; offset < blob.size; offset += chunkSize) {
+							const buffer = await blob.slice(offset, offset + chunkSize).arrayBuffer();
+							await Neutralino.filesystem.appendBinaryFile(partialPath, buffer);
+						}
+						await Neutralino.filesystem.move(partialPath, destination);
+					}
+				} catch (error) {
+					try {
+						const partialPath = destination && destination + '.incomplete';
+						if (partialPath) await Neutralino.filesystem.remove(partialPath);
+					} catch (cleanupError) {
+						console.error('Unable to remove incomplete ZIP archive:', cleanupError);
+					}
+					console.error('Unable to save ZIP archive:', error);
+				}
+			} else {
+				saveAs(blob, 'RPG-Files.zip');
+			}
 			blob = null;
 		});
 	} else

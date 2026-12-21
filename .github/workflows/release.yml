@@ -1,0 +1,71 @@
+name: Build and release standalone apps
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            runner: windows-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-win_x64.exe
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-windows-x64.exe
+          - target: linux-x64
+            runner: ubuntu-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-linux_x64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-linux-x64
+          - target: macos-x64
+            runner: macos-13
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_x64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-x64
+          - target: macos-arm64
+            runner: macos-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_arm64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-arm64
+
+    steps:
+      - name: Check out source
+        # v6 detects and initializes SHA-256 repositories correctly.
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmmirror.com
+
+      - name: Install dependencies
+        run: npm ci --fetch-timeout=15000 --fetch-retries=0
+
+      - name: Build embedded standalone app
+        run: npm run build
+
+      - name: Stage executable
+        shell: pwsh
+        run: |
+          $source = Join-Path 'dist/RPG-Maker-MV-Decrypter-NeutralinoJS' '${{ matrix.binary }}'
+          $target = '${{ matrix.asset }}'
+          if (-not (Test-Path $source)) { throw "Standalone executable missing: $source" }
+          Copy-Item $source $target
+
+      - name: Make Linux executable runnable
+        if: startsWith(matrix.target, 'linux-')
+        run: chmod +x '${{ matrix.asset }}'
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: ${{ matrix.asset }}

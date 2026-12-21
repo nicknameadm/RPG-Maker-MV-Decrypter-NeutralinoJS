@@ -8,7 +8,7 @@ self.document = {
     createElement: function () { return {}; } // Mock for safety
 };
 
-importScripts('../libs/lz-string.min.js', 'ErrorException.js', 'RPGFile.js', 'Decrypter.js');
+importScripts('../vendor/lz-string.min.js', 'ErrorException.js', 'RPGFile.js', 'Decrypter.js');
 
 // Override createBlobUrl to avoid window.URL usage and just keep the content
 RPGFile.prototype.createBlobUrl = function (toNormal) {
@@ -18,7 +18,9 @@ RPGFile.prototype.createBlobUrl = function (toNormal) {
 
 self.onmessage = function (e) {
     var data = e.data;
-    var file = data.file;
+    var file = data.file.buffer
+        ? new File([data.file.buffer], data.file.name)
+        : data.file;
     var mode = data.mode; // 'decrypt', 'encrypt', 'restore'
     var key = data.key;
     var header = data.header; // { len, signature, version, remain, ignoreFake }

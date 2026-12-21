@@ -1,0 +1,45 @@
+{
+  "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
+  "applicationId": "org.petschko.rpgmakermvdecrypter",
+  "version": "1.0.0",
+  "defaultMode": "window",
+  "port": 0,
+  "documentRoot": "/resources/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "storageLocation": "system",
+  "tokenSecurity": "none",
+  "logging": { "enabled": false, "writeToLogFile": false },
+  "nativeAllowList": ["app.exit", "filesystem.*", "os.*"],
+  "modes": {
+    "window": {
+      "title": "RPG-Maker-MV-Decrypter-NeutralinoJS",
+      "width": 1280,
+      "height": 820,
+      "minWidth": 900,
+      "minHeight": 620,
+      "center": true,
+      "fullScreen": false,
+      "alwaysOnTop": false,
+      "icon": "/favicon.png",
+      "enableInspector": false,
+      "borderless": false,
+      "maximize": false,
+      "hidden": false,
+      "resizable": true,
+      "exitProcessOnClose": true,
+      "openInspectorOnStartup": false,
+      "useSavedState": false,
+      "injectGlobals": true
+    }
+  },
+  "cli": {
+    "binaryName": "RPG-Maker-MV-Decrypter-NeutralinoJS",
+    "distributionPath": "/dist",
+    "resourcesPath": "/resources/",
+    "extensionsPath": "/extensions/",
+    "binaryVersion": "6.11.0",
+    "resourcesExclude": ".*\\.ts$"
+  }
+}

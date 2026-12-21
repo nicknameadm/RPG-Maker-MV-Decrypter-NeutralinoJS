@@ -1,3 +1,8 @@
-.idea
-\node_modules
-\output
+node_modules/
+dist/
+.build/
+resources/
+*.log
+.DS_Store
+bin/.tmp/
+bin/window_state.config.json
