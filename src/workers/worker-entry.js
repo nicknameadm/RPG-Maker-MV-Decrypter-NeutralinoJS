@@ -2,13 +2,8 @@
  * Worker for Batch Processing
  */
 
-// Polyfills for Worker environment
-self.window = self;
-self.document = {
-    createElement: function () { return {}; } // Mock for safety
-};
-
-importScripts('../vendor/lz-string.min.js', 'ErrorException.js', 'RPGFile.js', 'Decrypter.js');
+import { RPGFile } from '../core/RPGFile.js';
+import { Decrypter } from '../core/Decrypter.js';
 
 // Override createBlobUrl to avoid window.URL usage and just keep the content
 RPGFile.prototype.createBlobUrl = function (toNormal) {

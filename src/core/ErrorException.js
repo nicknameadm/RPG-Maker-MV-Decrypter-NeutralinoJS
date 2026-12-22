@@ -12,7 +12,7 @@
  * @param {int|undefined|null} code - Exception-Error-Code
  * @constructor - ErrorException
  */
-function ErrorException(message, code) {
+export function ErrorException(message, code) {
 	if(code === undefined || code === null || isNaN(code))
 		code = 0;
 

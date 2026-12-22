@@ -1,3 +1,6 @@
+import { ErrorException } from './ErrorException.js';
+import LZString from 'lz-string';
+
 /**
  * Author: Peter Dragicevic [peter@petschko.org]
  * Authors-Website: http://petschko.org/
@@ -11,7 +14,7 @@
  * @param {string|null} encryptionKey - Encryption-Key
  * @constructor - Decrypter
  */
-function Decrypter(encryptionKey) {
+export function Decrypter(encryptionKey) {
 	// Encryption-Fields
 	this.encryptCode = encryptionKey;
 
@@ -82,8 +85,8 @@ function Decrypter(encryptionKey) {
 		var reader = new FileReader();
 		var that = this;
 
-		reader[window.addEventListener ? 'addEventListener' : 'attachEvent']
-		(window.addEventListener ? 'load' : 'onload', function() {
+		reader[globalThis.addEventListener ? 'addEventListener' : 'attachEvent']
+		(globalThis.addEventListener ? 'load' : 'onload', function() {
 			console.log('Try to ' + modType + ' the File "' + rpgFile.name + '.' + rpgFile.extension + '...');
 
 			switch(modType) {
@@ -348,8 +351,8 @@ Decrypter.getNormalPNGHeader = function(headerLen) {
 Decrypter.detectEncryptionCode = function(rpgFile, headerLen, callback) {
 	var reader = new FileReader();
 
-	reader[window.addEventListener ? 'addEventListener' : 'attachEvent']
-	(window.addEventListener ? 'load' : 'onload', function() {
+	reader[globalThis.addEventListener ? 'addEventListener' : 'attachEvent']
+	(globalThis.addEventListener ? 'load' : 'onload', function() {
 		var key;
 		var fileContent;
 

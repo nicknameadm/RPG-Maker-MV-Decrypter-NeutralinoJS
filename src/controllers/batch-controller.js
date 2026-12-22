@@ -1,6 +1,10 @@
-import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from '../../src/domain/resource-types.ts';
-import { queue } from '../../src/domain/queue-model.ts';
-import * as i18n from '../../src/ui/i18n.ts';
+import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from '../domain/resource-types.ts';
+import { queue } from '../domain/queue-model.ts';
+import * as i18n from '../ui/i18n.ts';
+import { RPGFile } from '../core/RPGFile.js';
+import { Decrypter } from '../core/Decrypter.js';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
 
 /**
  * Batch Processing Logic (M3 UI Version)
@@ -633,7 +637,9 @@ async function startBatch() {
     idleWorkers = [];
     for (let i = 0; i < maxWorkers; i++) {
         try {
-            const w = new Worker('scripts/worker.js');
+            const w = new Worker(new URL('../workers/worker-entry.js', import.meta.url), {
+                type: 'module'
+            });
             w.onmessage = handleWorkerMessage;
             w.onerror = (e) => log(`${i18n.t('msg.workerError')}: ${e.message}`);
             workers.push(w);
