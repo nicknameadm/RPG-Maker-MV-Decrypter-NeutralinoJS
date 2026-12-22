@@ -1,5 +1,6 @@
 import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from '../../src/domain/resource-types.ts';
 import { queue } from '../../src/domain/queue-model.ts';
+import * as i18n from '../../src/ui/i18n.ts';
 
 /**
  * Batch Processing Logic (M3 UI Version)
@@ -122,7 +123,7 @@ function initBatch() {
     document.querySelectorAll('.help-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const key = e.currentTarget.getAttribute('data-help');
-            ui.helpContent.textContent = window.i18n.t(key);
+            ui.helpContent.textContent = i18n.t(key);
             ui.helpDialog.show();
         });
     });
@@ -155,14 +156,14 @@ function initBatch() {
 
     // 检查当前是否通过 file 协议运行
     if (window.location.protocol === 'file:') {
-        log(window.i18n.t('warn.fileProtocol'));
+        log(i18n.t('warn.fileProtocol'));
     }
 
     updateUIForMode();
     initializeTheme();
 
     // 初始化多语言界面
-    window.i18n.setLanguage(window.i18n.currentLang());
+    i18n.setLanguage(i18n.currentLang());
 }
 
 async function loadDroppedNativeFiles(dataTransfer) {
@@ -372,8 +373,8 @@ function renderFolderQueue() {
     if (queue.directFiles.length > 0) {
         queues.push({
             id: 'direct-files',
-            name: window.i18n.t('queue.singleFiles'),
-            displayName: window.i18n.t('queue.singleFiles'),
+            name: i18n.t('queue.singleFiles'),
+            displayName: i18n.t('queue.singleFiles'),
             files: queue.directFiles,
             remove: removeDirectFiles
         });
@@ -398,7 +399,7 @@ function renderFolderQueue() {
         row.appendChild(count);
 
         const remove = document.createElement('md-icon-button');
-        remove.title = window.i18n.t('queue.remove');
+        remove.title = i18n.t('queue.remove');
         remove.innerHTML = '<md-icon>close</md-icon>';
         remove.addEventListener('click', () => folder.remove ? folder.remove() : removeFolder(folder.id));
         row.appendChild(remove);
@@ -475,12 +476,12 @@ function initializeTheme() {
 function updateThemeControl() {
     const isDark = document.body.classList.contains('dark-theme');
     ui.themeToggle.querySelector('md-icon').textContent = isDark ? 'brightness_2' : 'brightness_7';
-    ui.themeLabel.textContent = window.i18n.t(isDark ? 'theme.switchLight' : 'theme.switchDark');
+    ui.themeLabel.textContent = i18n.t(isDark ? 'theme.switchLight' : 'theme.switchDark');
 }
 
 function toggleLang() {
-    const newLang = window.i18n.currentLang() === 'en' ? 'zh' : 'en';
-    window.i18n.setLanguage(newLang);
+    const newLang = i18n.currentLang() === 'en' ? 'zh' : 'en';
+    i18n.setLanguage(newLang);
     updateThemeControl();
     renderFolderQueue();
 }
@@ -537,7 +538,7 @@ document.getElementById('systemFileDetect').addEventListener('change', (e) => {
 async function startBatch() {
     if (isProcessing) return;
     if (queue.batchFiles.length === 0) {
-        alert(window.i18n.t('msg.noFiles'));
+        alert(i18n.t('msg.noFiles'));
         return;
     }
 
@@ -561,7 +562,7 @@ async function startBatch() {
     const key = ui.decryptCode.value;
 
     if (currentMode !== 'restore' && !key) {
-        alert(window.i18n.t('msg.enterKey'));
+        alert(i18n.t('msg.enterKey'));
         return;
     }
 
@@ -591,7 +592,7 @@ async function startBatch() {
     processedCount = 0;
     totalCount = processingFiles.length;
     ui.startBtn.disabled = true;
-    ui.statusText.textContent = window.i18n.t('status.processing');
+    ui.statusText.textContent = i18n.t('status.processing');
 
     outputHandle = null;
     zipBatch = null;
@@ -603,7 +604,7 @@ async function startBatch() {
                 if (!outputHandle) throw new Error('cancelled');
                 outputHandle = normalizeNativeBasePath(outputHandle);
             } catch (e) {
-                log(window.i18n.t('msg.cancelled'));
+                log(i18n.t('msg.cancelled'));
                 isProcessing = false;
                 ui.startBtn.disabled = false;
                 return;
@@ -612,7 +613,7 @@ async function startBatch() {
             try {
                 outputHandle = await window.showDirectoryPicker();
             } catch (e) {
-                log(window.i18n.t('msg.cancelled'));
+                log(i18n.t('msg.cancelled'));
                 isProcessing = false;
                 ui.startBtn.disabled = false;
                 return;
@@ -634,7 +635,7 @@ async function startBatch() {
         try {
             const w = new Worker('scripts/worker.js');
             w.onmessage = handleWorkerMessage;
-            w.onerror = (e) => log(`${window.i18n.t('msg.workerError')}: ${e.message}`);
+            w.onerror = (e) => log(`${i18n.t('msg.workerError')}: ${e.message}`);
             workers.push(w);
             idleWorkers.push(w);
         } catch (e) {
@@ -691,7 +692,7 @@ async function handleWorkerMessage(e) {
             }
         } catch (error) {
             failedCount++;
-            log(`${window.i18n.t('msg.saveError')} (${data.fileName}): ${error.message || error}`);
+            log(`${i18n.t('msg.saveError')} (${data.fileName}): ${error.message || error}`);
         }
 
         if (data.fileName.endsWith('.png')) {
@@ -707,7 +708,7 @@ async function handleWorkerMessage(e) {
 
     const percent = totalCount > 0 ? (processedCount / totalCount) : 0;
     ui.progressBar.value = percent;
-    ui.statusText.textContent = `${window.i18n.t('status.processing')} ${processedCount}/${totalCount}`;
+    ui.statusText.textContent = `${i18n.t('status.processing')} ${processedCount}/${totalCount}`;
 
     idleWorkers.push(worker);
     processQueue();
@@ -816,11 +817,11 @@ function addPreview(blob, name, relativePath) {
 function finishBatch() {
     isProcessing = Boolean(zipBatch);
     ui.startBtn.disabled = isProcessing;
-    ui.statusText.textContent = window.i18n.t('status.done');
+    ui.statusText.textContent = i18n.t('status.done');
     if (failedCount) ui.statusText.textContent += ` (${failedCount} failed)`;
     log(failedCount
-        ? `${window.i18n.t('status.done')} (${failedCount} failed)`
-        : window.i18n.t('status.done'));
+        ? `${i18n.t('status.done')} (${failedCount} failed)`
+        : i18n.t('status.done'));
 
     workers.forEach(w => w.terminate());
     workers = [];
@@ -842,16 +843,16 @@ async function saveZip(blob, fileName) {
                 filters: [{ name: 'ZIP archive', extensions: ['zip'] }]
             });
             if (!destination) {
-                log(window.i18n.t('msg.cancelled'));
+                log(i18n.t('msg.cancelled'));
                 return;
             }
             await writeNativeBlob(destination, blob);
         } else {
             saveAs(blob, fileName);
         }
-        log(window.i18n.t('msg.zipDownloaded'));
+        log(i18n.t('msg.zipDownloaded'));
     } catch (error) {
-        log(`${window.i18n.t('msg.saveError')}: ${error.message || error}`);
+        log(`${i18n.t('msg.saveError')}: ${error.message || error}`);
     }
 }
 
@@ -879,7 +880,7 @@ async function saveBatchZip() {
             filters: [{ name: 'ZIP archive', extensions: ['zip'] }]
         });
         if (!selectedDestination) {
-            log(window.i18n.t('msg.cancelled'));
+            log(i18n.t('msg.cancelled'));
             return;
         }
 
@@ -919,8 +920,8 @@ async function saveBatchZip() {
         await Neutralino.filesystem.move(partialDestination, selectedDestination);
         partialDestination = null;
         ui.progressBar.value = 1;
-        ui.statusText.textContent = window.i18n.t('status.done');
-        log(window.i18n.t('msg.zipDownloaded'));
+        ui.statusText.textContent = i18n.t('status.done');
+        log(i18n.t('msg.zipDownloaded'));
     } catch (error) {
         ui.statusText.textContent = 'ZIP save failed.';
         ui.progressBar.value = 0;
@@ -932,7 +933,7 @@ async function saveBatchZip() {
                 log(`Could not remove incomplete ZIP: ${cleanupError.message || cleanupError}`);
             }
         }
-        log(`${window.i18n.t('msg.saveError')}: ${error.message || error}`);
+        log(`${i18n.t('msg.saveError')}: ${error.message || error}`);
     } finally {
         zipBatch = null;
         isProcessing = false;

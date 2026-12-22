@@ -2,7 +2,11 @@
  * Internationalization (i18n) Script
  */
 
-const translations = {
+type Language = 'en' | 'zh';
+type TranslationKey = string;
+type TranslationTable = Record<Language, Record<TranslationKey, string>>;
+
+const translations: TranslationTable = {
     en: {
         "app.title": "RPG Decrypter",
         "tab.decrypt": "Decrypt",
@@ -95,49 +99,53 @@ const translations = {
     }
 };
 
-let currentLang = 'en';
+let activeLanguage: Language = 'en';
 
-function setLanguage(lang) {
-    if (!translations[lang]) return;
-    currentLang = lang;
+function isLanguage(value: string): value is Language {
+    return value === 'en' || value === 'zh';
+}
+
+export function setLanguage(lang: string): void {
+    if (!isLanguage(lang)) return;
+    activeLanguage = lang;
     updatePage();
     localStorage.setItem('rpg-decrypter-lang', lang);
 }
 
-function t(key) {
-    return translations[currentLang][key] || key;
+export function t(key: string): string {
+    return translations[activeLanguage][key] || key;
 }
 
-function updatePage() {
-    document.querySelectorAll('[data-i18n]').forEach(el => {
+export function updatePage(): void {
+    document.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (translations[currentLang][key]) {
+        if (key && translations[activeLanguage][key]) {
             // Handle input placeholders vs text content
-            if (el.tagName === 'INPUT' && el.type === 'text') {
+            if (el instanceof HTMLInputElement && el.type === 'text') {
                 // For text fields, we usually want label, but MD3 uses label attribute or floating label
                 // MD3 web components might use 'label' attribute
                 if (el.hasAttribute('label')) {
-                    el.setAttribute('label', translations[currentLang][key]);
+                    el.setAttribute('label', translations[activeLanguage][key]);
                 } else {
-                    el.placeholder = translations[currentLang][key];
+                    el.placeholder = translations[activeLanguage][key];
                 }
             } else if (el.tagName.startsWith('MD-')) {
                 // Material Web Components
                 if (el.hasAttribute('label')) {
-                    el.setAttribute('label', translations[currentLang][key]);
+                    el.setAttribute('label', translations[activeLanguage][key]);
                 } else {
-                    el.textContent = translations[currentLang][key];
+                    el.textContent = translations[activeLanguage][key];
                 }
             } else {
-                el.textContent = translations[currentLang][key];
+                el.textContent = translations[activeLanguage][key];
             }
         }
     });
 
     // Update tooltips
-    document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
+    document.querySelectorAll<HTMLElement>('[data-i18n-tooltip]').forEach(el => {
         const key = el.getAttribute('data-i18n-tooltip');
-        el.title = translations[currentLang][key] || key;
+        el.title = key ? translations[activeLanguage][key] || key : '';
     });
 }
 
@@ -152,8 +160,22 @@ if (savedLang) {
 }
 
 // Export for use in other scripts
+export function currentLang(): Language {
+    return activeLanguage;
+}
+
+declare global {
+    interface Window {
+        i18n: {
+            setLanguage: typeof setLanguage;
+            t: typeof t;
+            currentLang: typeof currentLang;
+        };
+    }
+}
+
 window.i18n = {
     setLanguage,
     t,
-    currentLang: () => currentLang
+    currentLang
 };
