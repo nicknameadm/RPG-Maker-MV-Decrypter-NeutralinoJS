@@ -693,7 +693,7 @@ body {
 	font-family: 'Material Symbols Outlined';
 	font-style: normal;
 	font-weight: 400;
-	src: url('../fonts/material-symbols-outlined.woff2') format('woff2');
+	src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
 }
 
 md-icon {
