@@ -7,7 +7,6 @@ export interface QueueControllerOptions {
     setCount(count: number): void;
     log(message: string): void;
     resetProgress(): void;
-    clearPreview(): void;
 }
 
 /** Coordinates queue mutations with their visible count, list, and dependent UI resets. */
@@ -18,7 +17,6 @@ export function createQueueController(options: QueueControllerOptions) {
             options.render(options.folders(), options.directFiles());
             options.log(`Selected ${total} valid files.`);
             options.resetProgress();
-            options.clearPreview();
         },
         render(): void {
             options.render(options.folders(), options.directFiles());

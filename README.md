@@ -13,7 +13,7 @@
 ## 功能
 
 - **批量处理：** 使用 Web Workers 并行处理文件及目录结构。
-- **资源预览：** 按目录组织结果，并支持图片灯箱查看。
+- **低开销输出：** 结果直接写入目标文件夹或 ZIP，处理过程中不生成图片预览，减少额外的 CPU 和内存开销。
 - **多语言界面：** 简体中文和英语。
 - **桌面原生文件操作：** 支持文件/目录选择、拖放输入、输出目录选择和 ZIP 保存对话框。
 - **多来源文件队列：** 可连续添加多个目录和多个单文件来源，查看每项文件数量，单独移除或清空队列；处理时保留待处理项目。
@@ -22,7 +22,7 @@
 - **响应式布局：** 宽屏下输入区与设置并排显示，小屏下自动调整排列。
 - **ZIP 导出：** 流式生成并分块写入，显示处理进度；成功后再将临时文件移动为最终 ZIP。失败时尝试清理 `.incomplete` 临时文件。
 - **离线发行：** NeutralinoJS 运行时随项目提供，`app/` 资源嵌入单文件可执行程序；发行版不依赖 Node.js 或联网获取前端库。
-- **现代构建依赖：** Vite 8、NeutralinoJS 6；JSZip、FileSaver.js 和 lz-string 由 npm 管理，构建时从依赖包复制到发行资源。
+- **现代构建依赖：** Vite 8、NeutralinoJS 6；fflate、lz-string 和 Material Web 由 npm 管理，构建时打包到发行资源。
 
 ## 与上游的关系
 
@@ -52,6 +52,6 @@ dist/RPG-Maker-MV-Decrypter-NeutralinoJS/RPG-Maker-MV-Decrypter-NeutralinoJS-win
 
 - 感谢 [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) 的上游增强版工作。
 - 感谢 [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter) 原作者及贡献者提供核心工具和相关工作。
-- 感谢 NeutralinoJS、Vite、JSZip、FileSaver.js、lz-string、Material Web 及其他依赖项目的维护者。
+- 感谢 NeutralinoJS、Vite、fflate、lz-string、Material Web 及其他依赖项目的维护者。
 
 本项目遵循仓库中的 MIT 许可；各依赖及上游内容仍分别遵循其原有许可。请在再分发时保留适用的版权和许可声明。

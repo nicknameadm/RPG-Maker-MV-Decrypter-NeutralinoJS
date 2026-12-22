@@ -6,12 +6,21 @@ export function normalizeNativeBasePath(path: string): string {
     return path;
 }
 
-/** Write a Blob in chunks so large desktop exports do not require one huge buffer. */
+const DIRECT_WRITE_LIMIT = 8 * 1024 * 1024;
+const STREAM_WRITE_CHUNK_SIZE = 8 * 1024 * 1024;
+
+/** Write a Blob with one IPC call for normal-sized files and bounded chunks for large files. */
 export async function writeNativeBlob(destination: string, blob: Blob): Promise<void> {
-    const chunkSize = 1024 * 1024;
+    // Most RPG Maker resources are small. Reading the complete output once avoids
+    // an IPC round trip for every 1 MiB slice while keeping large files bounded.
+    if (blob.size <= DIRECT_WRITE_LIMIT) {
+        await Neutralino.filesystem.writeBinaryFile(destination, await blob.arrayBuffer());
+        return;
+    }
+
     let firstChunk = true;
-    for (let offset = 0; offset < blob.size; offset += chunkSize) {
-        const buffer = await blob.slice(offset, offset + chunkSize).arrayBuffer();
+    for (let offset = 0; offset < blob.size; offset += STREAM_WRITE_CHUNK_SIZE) {
+        const buffer = await blob.slice(offset, offset + STREAM_WRITE_CHUNK_SIZE).arrayBuffer();
         if (firstChunk) {
             await Neutralino.filesystem.writeBinaryFile(destination, buffer);
             firstChunk = false;

@@ -16,18 +16,15 @@ import { configureBatchEnvironment } from '../src/ui/batch-environment.ts';
 import { processWorkerOutput } from '../src/workers/worker-output-handler.ts';
 import { applyBatchOrchestrationResult } from '../src/workers/batch-orchestration-result.ts';
 import { prepareBatchPreflight } from '../src/workers/batch-preflight.ts';
-import { dispatchWorkerTasks } from '../src/workers/worker-pool.ts';
-import { writeNativeZipAtomically } from '../src/output/native-zip-export.ts';
+import { createMemoryZipBatch, createNativeZipBatch, createStreamingZipBatch } from '../src/output/streaming-zip.ts';
 import { writeOutputFile } from '../src/output/file-output.ts';
 import { AppearanceController } from '../src/ui/appearance.ts';
-import { ImagePreview } from '../src/ui/image-preview.ts';
 import { renderQueueList } from '../src/ui/queue-list.ts';
 import { createBatchConfig } from '../src/domain/batch-config.ts';
 import { BatchRunner } from '../src/workers/batch-runner.ts';
 import { handleWorkerResult } from '../src/output/worker-result.ts';
 import { startBatchWorkers } from '../src/workers/batch-startup.ts';
 import { chooseOutputTarget } from '../src/output/output-target.ts';
-import { prepareBatchFiles } from '../src/input/prepare-batch-files.ts';
 import { orchestrateBatch } from '../src/workers/batch-orchestrator.ts';
 import { saveBatchZip } from '../src/output/save-batch-zip.ts';
 import { bindBatchEvents } from '../src/ui/batch-events.ts';
@@ -79,7 +76,7 @@ test('native output adapter owns folder and ZIP dialogs and forwards filesystem 
     assert.deepEqual(calls[1][2], { defaultPath: 'batch_output.zip', filters: [{ name: 'ZIP archive', extensions: ['zip'] }] });
 });
 
-test('queue controller refreshes count, list, progress, preview and log from queue state', () => {
+test('queue controller refreshes count, list, progress and log from queue state', () => {
     const folder = { id: 'f1', name: 'Game', displayName: 'Game', files: [{ name: 'a.rpgmvp' }] };
     const direct = [{ name: 'b.ogg' }];
     const events = [];
@@ -88,13 +85,12 @@ test('queue controller refreshes count, list, progress, preview and log from que
         render: (folders, files) => events.push(['render', folders.length, files.length]),
         setCount: count => events.push(['count', count]),
         log: message => events.push(['log', message]),
-        resetProgress: () => events.push(['progress-reset']),
-        clearPreview: () => events.push(['preview-clear'])
+        resetProgress: () => events.push(['progress-reset'])
     });
     view.refresh(2);
     assert.deepEqual(events, [
         ['count', 2], ['render', 1, 1], ['log', 'Selected 2 valid files.'],
-        ['progress-reset'], ['preview-clear']
+        ['progress-reset']
     ]);
 });
 
@@ -211,7 +207,7 @@ test('batch event binding routes browser file selection and native drops to inje
         close() {}, show() {},
         id: ''
     });
-    const ids = ['tabs','dropZone','folderInput','fileInput','selectFolderBtn','selectFilesBtn','startBtn','detectKeyBtn','themeToggle','langToggle','clearQueueBtn','lightbox','closeLightbox','closeHelpBtn','helpDialog','helpContent'];
+    const ids = ['tabs','dropZone','folderInput','fileInput','selectFolderBtn','selectFilesBtn','startBtn','detectKeyBtn','themeToggle','langToggle','clearQueueBtn','closeHelpBtn','helpDialog','helpContent'];
     const elements = Object.fromEntries(ids.map(id => [id, { ...element(), id }]));
     const documentListeners = new Map();
     const priorDocument = globalThis.document;
@@ -259,34 +255,13 @@ test('batch orchestration reports output cancellation before creating workers', 
     assert.equal(workersCreated, 0);
 });
 
-test('batch ZIP save reports saved, cancelled and failed outcomes', async () => {
-    const zip = { generateInternalStream() {
-        const listeners = {};
-        return { on(event, callback) { listeners[event] = callback; return this; }, pause() {}, resume() { queueMicrotask(() => listeners.end?.()); } };
-    } };
-    const fileSystem = { writeBinaryFile: async () => {}, appendBinaryFile: async () => {}, move: async () => {}, remove: async () => {} };
+test('batch ZIP save reports saved and failed outcomes', async () => {
+    const zip = createMemoryZipBatch();
     let saved = 0;
-    assert.equal(await saveBatchZip({ chooseDestination: async () => 'out.zip', zip, fileSystem, onProgress() {}, onCancelled() {}, onSaved() { saved++; }, onError() {} }), 'saved');
+    assert.equal(await saveBatchZip({ zip, saveBrowserZip() {}, onProgress() {}, onSaved() { saved++; }, onError() {} }), 'saved');
     assert.equal(saved, 1);
-    assert.equal(await saveBatchZip({ chooseDestination: async () => null, zip, fileSystem, onProgress() {}, onCancelled() {}, onSaved() {}, onError() {} }), 'cancelled');
-    assert.equal(await saveBatchZip({ chooseDestination: async () => { throw new Error('save failure'); }, zip, fileSystem, onProgress() {}, onCancelled() {}, onSaved() {}, onError() {} }), 'failed');
-});
-
-test('batch input preparation reads native files and passes browser files through', async () => {
-    const native = { path: '/game/a.rpgmvp', name: 'a.rpgmvp', relativePath: 'game/a.rpgmvp' };
-    const reads = [];
-    const preparedNative = await prepareBatchFiles([native], true, async path => {
-        reads.push(path);
-        return new ArrayBuffer(2);
-    });
-    assert.deepEqual(reads, [native.path]);
-    assert.equal(preparedNative[0].buffer.byteLength, 2);
-
-    const browserFile = new File(['payload'], 'b.rpgmvp');
-    const preparedBrowser = await prepareBatchFiles([browserFile], false, async () => {
-        assert.fail('browser inputs should not invoke the native reader');
-    });
-    assert.equal(preparedBrowser[0], browserFile);
+    const failedZip = { finish: async () => { throw new Error('save failure'); }, abort: async () => {}, addFile: async () => {} };
+    assert.equal(await saveBatchZip({ zip: failedZip, saveBrowserZip() {}, onProgress() {}, onSaved() {}, onError() {} }), 'failed');
 });
 
 test('resource detection accepts supported extensions case-insensitively', () => {
@@ -493,7 +468,7 @@ test('worker output handler records failures and publishes localized progress', 
         status: 'error', fileName: 'bad.png', relativePath: 'bad.png', error: 'invalid data'
     }, state, {
         outputMode: 'folder', hasOutputDirectory: false,
-        writeFile: async () => {}, addZipFile: () => {}, addPreview: () => {}
+        writeFile: async () => {}, addZipFile: () => {}
     }, {
         progress: value => events.push(['progress', value]),
         status: value => events.push(['status', value]),
@@ -533,7 +508,7 @@ test('batch orchestration result resets cancelled runs and applies successful ZI
     assert.deepEqual(events, [['target', 'zip', null], 'zip']);
 });
 
-test('batch preflight skips busy runs, reports empty input, and prepares native files', async () => {
+test('batch preflight skips busy runs and preserves native descriptors for lazy reads', async () => {
     const events = [];
     const callbacks = {
         readNativeFile: async path => new TextEncoder().encode(path).buffer,
@@ -551,107 +526,42 @@ test('batch preflight skips busy runs, reports empty input, and prepares native 
         ...callbacks
     });
     assert.equal(prepared.status, 'ready');
-    assert.equal(new TextDecoder().decode(prepared.files[0].buffer), 'Game/a.png');
+    assert.equal(prepared.files[0].path, 'Game/a.png');
+    assert.equal(prepared.files[0].buffer, undefined);
     assert.deepEqual(events, ['empty']);
 });
 
-test('worker pool dispatches in order and completes only after all workers return idle', () => {
-    const messages = [];
-    const finished = [];
-    const workers = [
-        { postMessage: message => messages.push(message) },
-        { postMessage: message => messages.push(message) }
-    ];
-    const pending = [
-        { name: 'one.png', relativePath: 'Game/one.png' },
-        { name: 'two.ogg' },
-        { name: 'three.m4a' }
-    ];
-    const config = {
-        mode: 'decrypt', key: 'key',
-        header: { len: 16, signature: 'sig', version: 'v', remain: 'r', ignoreFake: false },
-        isMz: false
-    };
-
-    assert.equal(dispatchWorkerTasks(pending, workers, 2, config, () => finished.push('done')), false);
-    assert.deepEqual(messages.map(message => [message.file.name, message.relativePath]), [
-        ['one.png', 'Game/one.png'], ['two.ogg', 'two.ogg']
-    ]);
-    assert.deepEqual(pending.map(file => file.name), ['three.m4a']);
-    assert.equal(workers.length, 0);
-
-    workers.push({ postMessage: message => messages.push(message) });
-    assert.equal(dispatchWorkerTasks(pending, workers, 2, config, () => finished.push('done')), false);
-    assert.equal(finished.length, 0);
-    workers.push({ postMessage() {} });
-    assert.equal(dispatchWorkerTasks(pending, workers, 2, config, () => finished.push('done')), false);
-    assert.equal(finished.length, 0);
-    workers.push({ postMessage() {} });
-    assert.equal(dispatchWorkerTasks(pending, workers, 2, config, () => finished.push('done')), true);
-    assert.deepEqual(finished, ['done']);
-});
-
-test('native ZIP export waits for chunk writes before publishing the temporary file', async () => {
+test('native streaming ZIP writes chunks and publishes only after finish', async () => {
     const events = [];
-    const listeners = {};
-    let streamStep = 0;
-    const zip = {
-        generateInternalStream() {
-            return {
-                on(event, callback) { listeners[event] = callback; return this; },
-                pause() {},
-                resume() {
-                    if (streamStep++ === 0) listeners.data(new Uint8Array([1, 2, 3]), { percent: 50 });
-                    else listeners.end();
-                }
-            };
-        }
-    };
     const fileSystem = {
-        async writeBinaryFile(path) { events.push(`create:${path}`); },
-        async appendBinaryFile(path, buffer) {
-            events.push(`append:${path}:${Array.from(new Uint8Array(buffer)).join(',')}`);
-        },
+        async writeBinaryFile(path, buffer) { events.push(`write:${path}:${buffer.byteLength}`); },
+        async appendBinaryFile(path, buffer) { events.push(`append:${path}:${buffer.byteLength}`); },
         async move(source, destination) { events.push(`move:${source}:${destination}`); },
         async remove(path) { events.push(`remove:${path}`); }
     };
-    const progress = [];
-
-    await writeNativeZipAtomically(zip, fileSystem, 'result.zip', {
-        onProgress: percent => progress.push(percent)
-    });
-
-    assert.deepEqual(events, [
-        'create:result.zip.incomplete',
-        'append:result.zip.incomplete:1,2,3',
-        'move:result.zip.incomplete:result.zip'
-    ]);
-    assert.deepEqual(progress, [50]);
+    const zip = createNativeZipBatch(fileSystem, 'result.zip');
+    await zip.addFile('assets/a.bin', new Blob([new Uint8Array([1, 2, 3])]));
+    assert.equal(events.some(event => event.startsWith('write:')), false);
+    assert.equal(events.some(event => event.startsWith('move:')), false);
+    await zip.finish();
+    assert.equal(events.some(event => event.startsWith('write:')), true);
+    assert.equal(events.at(-1), 'move:result.zip.incomplete:result.zip');
 });
 
-test('native ZIP export removes its partial file when writing fails', async () => {
-    const events = [];
-    const listeners = {};
-    const zip = {
-        generateInternalStream() {
-            return {
-                on(event, callback) { listeners[event] = callback; return this; },
-                pause() {},
-                resume() {
-                    listeners.data(new Uint8Array([1]), { percent: 10 });
-                }
-            };
-        }
-    };
-    const fileSystem = {
-        async writeBinaryFile() {},
-        async appendBinaryFile() { throw new Error('disk full'); },
-        async move() { events.push('move'); },
-        async remove(path) { events.push(`remove:${path}`); }
-    };
+test('streaming ZIP aborts the sink after a write failure', async () => {
+    let aborted = 0;
+    const zip = createStreamingZipBatch({
+        async write() { throw new Error('disk full'); },
+        async finish() { return null; },
+        async abort() { aborted++; }
+    });
 
-    await assert.rejects(writeNativeZipAtomically(zip, fileSystem, 'failed.zip', { onProgress() {} }), /disk full/);
-    assert.deepEqual(events, ['remove:failed.zip.incomplete']);
+    await assert.rejects(
+        zip.addFile('assets/a.bin', new Blob([new Uint8Array([1, 2, 3])])),
+        /disk full/
+    );
+    await assert.rejects(zip.finish(), /disk full/);
+    assert.equal(aborted, 1);
 });
 
 test('browser output creates the relative directory and closes the writable', async () => {
@@ -730,41 +640,6 @@ test('appearance controller follows system theme until the user selects a theme'
     assert.equal(body.classList.contains('dark-theme'), false);
     assert.equal(controller.toggle(), 'dark');
     assert.equal(values.get('rpg-decrypter-theme'), 'dark');
-});
-
-test('image preview groups cards by relative directory and opens the lightbox', () => {
-    const byId = new Map();
-    const makeNode = tag => ({
-        tag,
-        children: [],
-        classList: { remove() {} },
-        append(...nodes) { this.children.push(...nodes); nodes.forEach(node => { node.parent = this; }); },
-        appendChild(node) { this.append(node); return node; },
-        addEventListener(type, callback) { this.listeners ??= {}; this.listeners[type] = callback; },
-        querySelector(selector) { return this.children.find(node => node.selector === selector) ?? null; },
-        set className(value) { this._className = value; if (value === 'directory-items') this.selector = '.directory-items'; },
-        get className() { return this._className; }
-    });
-    globalThis.document = {
-        getElementById: id => byId.get(id) ?? null,
-        createElement: tag => {
-            const node = makeNode(tag);
-            Object.defineProperty(node, 'id', { set(value) { this._id = value; byId.set(value, this); }, get() { return this._id; } });
-            return node;
-        }
-    };
-    const root = makeNode('root');
-    const lightbox = makeNode('lightbox');
-    const lightboxImage = { src: '' };
-    const preview = new ImagePreview({ root, lightbox, lightboxImage, createUrl: () => 'blob:test' });
-
-    preview.add(new Blob(['png']), 'Actor.png', 'Game/img/Actor.png');
-    const group = root.children[0];
-    assert.equal(group.children[0].textContent, 'Game/img');
-    const card = group.children[1].children[0];
-    assert.equal(card.children[1].textContent, 'Actor.png');
-    card.listeners.click();
-    assert.equal(lightboxImage.src, 'blob:test');
 });
 
 test('queue list renders folders and direct files with distinct remove actions', () => {
@@ -855,31 +730,86 @@ test('batch runner dispatches results, recycles workers and terminates after com
     assert.ok(workers.every(worker => worker.terminated));
 });
 
-test('worker result routes folder and ZIP output and previews only PNG success', async () => {
+test('批处理仅按空闲工作线程数量读取原生文件', async () => {
+    const workers = [];
+    const loaded = [];
+    const runner = new BatchRunner({
+        files: Array.from({ length: 5 }, (_, index) => ({ name: `${index}.rpgmvp` })),
+        config: { mode: 'decrypt', key: 'key', isMz: false, header: { len: 16, signature: 'sig', version: 'v', remain: 'r', ignoreFake: false } },
+        workerCount: 2,
+        createWorker: () => {
+            const worker = { onmessage: null, onerror: null, sent: [], postMessage(message) { this.sent.push(message); }, terminate() {} };
+            workers.push(worker);
+            return worker;
+        },
+        prepareFile: async file => { loaded.push(file.name); return { file }; },
+        onResult() {}, onWorkerError() {}, onFinished() {}
+    });
+
+    runner.start();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(loaded.length, 2);
+    await workers[0].onmessage({ data: { status: 'error', fileName: '0.rpgmvp', error: 'done' }, target: workers[0] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(loaded.length, 3);
+    runner.terminate();
+});
+
+test('batch runner reports a crashed worker file and continues on surviving workers', async () => {
+    const workers = [];
+    const results = [];
+    let finished = 0;
+    const runner = new BatchRunner({
+        files: [{ name: 'crashed.rpgmvp' }, { name: 'survives.rpgmvp' }],
+        config: { mode: 'decrypt', key: 'key', isMz: false, header: { len: 16, signature: 'sig', version: 'v', remain: 'r', ignoreFake: false } },
+        workerCount: 2,
+        createWorker: () => {
+            const worker = { onmessage: null, onerror: null, sent: [], postMessage(message) { this.sent.push(message); }, terminate() {} };
+            workers.push(worker);
+            return worker;
+        },
+        onResult: output => results.push([output.fileName, output.status]),
+        onWorkerError() {},
+        onFinished: () => finished++
+    });
+
+    runner.start();
+    const crashedWorker = workers.find(worker => worker.sent[0].file.name === 'crashed.rpgmvp');
+    const survivingWorker = workers.find(worker => worker !== crashedWorker);
+    crashedWorker.onerror({ message: 'worker crashed' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(results, [['crashed.rpgmvp', 'error']]);
+    await survivingWorker.onmessage({
+        data: { status: 'error', fileName: 'survives.rpgmvp', error: 'expected test result' },
+        target: survivingWorker
+    });
+    assert.deepEqual(results, [['crashed.rpgmvp', 'error'], ['survives.rpgmvp', 'error']]);
+    assert.equal(finished, 1);
+});
+
+test('worker result routes folder and ZIP output', async () => {
     const events = [];
     const blob = new Blob(['image']);
     const png = { status: 'success', blob, fileName: 'Actor.png', relativePath: 'img/Actor.png' };
     const folder = await handleWorkerResult(png, {
         outputMode: 'folder', hasOutputDirectory: true,
         writeFile: async (...args) => events.push(['write', ...args]),
-        addZipFile: (...args) => events.push(['zip', ...args]),
-        addPreview: (...args) => events.push(['preview', ...args])
+        addZipFile: (...args) => events.push(['zip', ...args])
     });
     assert.equal(folder.processed, 1);
     assert.equal(folder.failed, 0);
-    assert.deepEqual(events.map(event => event[0]), ['write', 'preview']);
+    assert.deepEqual(events.map(event => event[0]), ['write']);
     events.length = 0;
     const zipped = await handleWorkerResult(png, {
         outputMode: 'zip', hasOutputDirectory: false,
         writeFile: async () => assert.fail('folder writer should not run'),
-        addZipFile: (...args) => events.push(['zip', ...args]),
-        addPreview: (...args) => events.push(['preview', ...args])
+        addZipFile: (...args) => events.push(['zip', ...args])
     });
     assert.equal(zipped.failed, 0);
     assert.equal(events[0][1], 'img/Actor.png');
     const failed = await handleWorkerResult({ status: 'error', fileName: 'bad.rpgmvp', error: 'invalid' }, {
         outputMode: 'zip', hasOutputDirectory: false,
-        writeFile: async () => {}, addZipFile: () => {}, addPreview: () => {}
+        writeFile: async () => {}, addZipFile: () => {}
     });
     assert.equal(failed.failed, 1);
     assert.match(failed.error, /bad.rpgmvp - invalid/);
@@ -958,4 +888,26 @@ test('Decrypter restores a standard PNG header before encrypted payload data', (
 
     assert.deepEqual(restored.slice(0, 16), Decrypter.getNormalPNGHeader(16));
     assert.deepEqual(restored.slice(16), input.slice(32));
+});
+
+test('解密器仅读取 Blob 输入中需要异或的固定长度头部', async () => {
+    const key = '00112233445566778899aabbccddeeff';
+    const decrypter = new Decrypter(key);
+    const original = Uint8Array.from({ length: 256 }, (_, index) => index);
+    const encrypted = decrypter.encrypt(original.slice().buffer);
+    const file = new File([encrypted], 'large.rpgmvp');
+    let reads = 0;
+    const originalArrayBuffer = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = async function () {
+        reads++;
+        return originalArrayBuffer.call(this);
+    };
+    try {
+        const decrypted = await decrypter.processBlob(file, 'decrypt', 'image/png');
+        assert.equal(reads, 2);
+        assert.equal(decrypted.size, original.length);
+        assert.deepEqual(new Uint8Array(await decrypted.arrayBuffer()), original);
+    } finally {
+        Blob.prototype.arrayBuffer = originalArrayBuffer;
+    }
 });

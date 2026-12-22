@@ -3,6 +3,8 @@ export type WorkerMode = 'decrypt' | 'encrypt' | 'restore';
 export interface WorkerTaskFile {
     name: string;
     relativePath?: string;
+    path?: string;
+    buffer?: ArrayBuffer;
 }
 
 export interface WorkerTaskConfig {

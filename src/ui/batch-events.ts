@@ -10,8 +10,6 @@ export interface BatchEventElements {
     themeToggle: HTMLElement;
     langToggle: HTMLElement;
     clearQueueBtn: HTMLElement;
-    lightbox: HTMLElement;
-    closeLightbox: HTMLElement;
     closeHelpBtn: HTMLElement;
     helpDialog: HTMLElement & { close(): void; show(): void };
     helpContent: HTMLElement;
@@ -53,10 +51,6 @@ export function bindBatchEvents(options: BatchEventOptions): void {
     ui.themeToggle.addEventListener('click', options.onTheme);
     ui.langToggle.addEventListener('click', options.onLanguage);
     ui.clearQueueBtn.addEventListener('click', options.onClearQueue);
-    ui.closeLightbox.addEventListener('click', () => ui.lightbox.classList.add('hidden'));
-    ui.lightbox.addEventListener('click', event => {
-        if (event.target === ui.lightbox) ui.lightbox.classList.add('hidden');
-    });
     ui.closeHelpBtn.addEventListener('click', () => ui.helpDialog.close());
     document.querySelectorAll<HTMLElement>('.help-btn').forEach(button => {
         button.addEventListener('click', event => {

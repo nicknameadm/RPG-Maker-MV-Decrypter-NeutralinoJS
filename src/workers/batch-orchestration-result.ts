@@ -1,5 +1,5 @@
 import type { BatchOrchestrationResult } from './batch-orchestrator.ts';
-import type { WorkerTaskFile } from './worker-pool.ts';
+import type { WorkerTaskFile } from '../domain/batch-task.ts';
 import type { OutputDirectoryHandle } from '../output/file-output.ts';
 import type { BatchOutputMode } from '../domain/batch-config.ts';
 

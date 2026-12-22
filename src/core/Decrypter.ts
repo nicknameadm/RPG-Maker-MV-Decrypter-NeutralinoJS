@@ -3,7 +3,6 @@ import { ErrorException } from './ErrorException.ts';
 import { RPGFile } from './RPGFile.ts';
 
 type FileMode = 'restore' | 'encrypt' | 'decrypt';
-type FileCallback = (file: RPGFile, error: unknown) => void;
 
 /** RPG Maker MV fake-header and XOR encryption implementation. */
 export class Decrypter {
@@ -57,28 +56,32 @@ export class Decrypter {
         return true;
     }
 
-    modifyFile(file: RPGFile, mode: FileMode, callback: FileCallback): void {
-        const reader = new FileReader();
-        reader.onload = () => {
-            try {
-                if (!(reader.result instanceof ArrayBuffer)) {
-                    throw new ErrorException('File is empty or can\'t be read by your Browser...', 1);
-                }
-                if (mode === 'restore') file.content = this.restorePngHeader(reader.result);
-                else if (mode === 'encrypt') file.content = this.encrypt(reader.result);
-                else file.content = this.decrypt(reader.result);
-                file.createBlobUrl(mode !== 'encrypt');
-                callback(file, null);
-            } catch (error) {
-                callback(file, error);
-            }
-        };
-        reader.readAsArrayBuffer(file.file);
-    }
+    /** 只读取需要校验或异或的头部，主体以 Blob 分片直接复用。 */
+    async processBlob(file: File, mode: FileMode, outputType = file.type): Promise<Blob> {
+        const headerLen = this.getHeaderLen();
+        if (mode === 'restore') {
+            const normalHeader = Decrypter.getNormalPNGHeader(this.pngHeaderLen ?? headerLen);
+            return new Blob([new Uint8Array(normalHeader).buffer, file.slice(normalHeader.length * 2)], { type: outputType });
+        }
 
-    restoreHeader(file: RPGFile, callback: FileCallback): void { this.modifyFile(file, 'restore', callback); }
-    decryptFile(file: RPGFile, callback: FileCallback): void { this.modifyFile(file, 'decrypt', callback); }
-    encryptFile(file: RPGFile, callback: FileCallback): void { this.modifyFile(file, 'encrypt', callback); }
+        if (mode === 'decrypt') {
+            const fakeHeaderBuffer = await file.slice(0, headerLen).arrayBuffer();
+            if (!this.ignoreFakeHeader && !this.verifyFakeHeader(new Uint8Array(fakeHeaderBuffer))) {
+                throw new ErrorException(
+                    'Fake-Header don\'t matches the Template-Fake-Header. Make sure, that you use an Encrypted File. - If you do, turn off "Fake-Header"-Check and try again.',
+                    2,
+                );
+            }
+            const payloadPrefix = await file.slice(headerLen, headerLen * 2).arrayBuffer();
+            const prefix = this.xOrBytes(payloadPrefix);
+            return new Blob([prefix, file.slice(headerLen * 2)], { type: outputType });
+        }
+
+        const prefixLength = Math.min(headerLen, file.size);
+        const prefix = this.xOrBytes(await file.slice(0, prefixLength).arrayBuffer());
+        const fakeHeader = new Uint8Array(this.buildFakeHeader());
+        return new Blob([fakeHeader.buffer, prefix, file.slice(prefixLength)], { type: outputType });
+    }
 
     restorePngHeader(arrayBuffer: ArrayBuffer): ArrayBuffer {
         const header = Decrypter.getNormalPNGHeader(this.pngHeaderLen ?? this.getHeaderLen());
@@ -117,7 +120,7 @@ export class Decrypter {
 
     xOrBytes(arrayBuffer: ArrayBuffer): ArrayBuffer {
         const bytes = new Uint8Array(arrayBuffer);
-        for (let index = 0; index < this.getHeaderLen(); index++) {
+        for (let index = 0; index < Math.min(this.getHeaderLen(), bytes.length); index++) {
             bytes[index] ^= Number.parseInt(this.encryptionCodeArray[index], 16);
         }
         return bytes.buffer;

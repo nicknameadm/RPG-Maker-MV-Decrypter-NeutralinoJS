@@ -1,5 +1,5 @@
 import type { BatchWorker, BatchWorkerOutput } from './batch-runner.ts';
-import type { WorkerTaskConfig, WorkerTaskFile } from './worker-pool.ts';
+import type { WorkerTaskConfig, WorkerTaskFile } from '../domain/batch-task.ts';
 import { BatchRunner } from './batch-runner.ts';
 
 export interface BatchStartupOptions<TFile extends WorkerTaskFile> {
@@ -7,6 +7,7 @@ export interface BatchStartupOptions<TFile extends WorkerTaskFile> {
     config: WorkerTaskConfig;
     workerCount: number;
     createWorker: () => BatchWorker;
+    prepareFile?: (file: TFile) => Promise<{ file: TFile; transfer?: Transferable[] }>;
     onResult: (output: BatchWorkerOutput) => Promise<void> | void;
     onWorkerError: (error: ErrorEvent) => void;
     onFinished: () => void;

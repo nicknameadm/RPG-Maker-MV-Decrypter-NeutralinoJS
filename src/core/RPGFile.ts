@@ -8,17 +8,13 @@ export class RPGFile {
     readonly fullName: string;
     name: string;
     extension: string;
-    blob: Blob | null = null;
-    fileUrl: string | null;
-    content: ArrayBuffer | null = null;
     rpgMakerMz = false;
 
-    constructor(file: File, blobUrl: string | null | undefined = null) {
+    constructor(file: File) {
         this.file = file;
         this.fullName = file.name;
         this.name = file.name;
         this.extension = '';
-        this.fileUrl = blobUrl;
         this.splitFileName();
     }
 
@@ -48,11 +44,6 @@ export class RPGFile {
         if (extension === 'png') this.extension = this.rpgMakerMz ? 'png_' : 'rpgmvp';
         if (extension === 'm4a') this.extension = this.rpgMakerMz ? 'm4a_' : 'rpgmvm';
         if (extension === 'ogg') this.extension = this.rpgMakerMz ? 'ogg_' : 'rpgmvo';
-    }
-
-    createBlobUrl(toNormal: boolean): void {
-        this.blob = new Blob([this.content ?? new ArrayBuffer(0)], { type: this.getMimeType(toNormal) });
-        this.fileUrl = URL.createObjectURL(this.blob);
     }
 
     getMimeType(toNormal = false): string {

@@ -1,7 +1,7 @@
 import { chooseOutputTarget, type OutputTargetResult } from '../output/output-target.ts';
 import { startBatchWorkers } from './batch-startup.ts';
 import type { BatchRunner, BatchWorkerOutput } from './batch-runner.ts';
-import type { WorkerTaskConfig, WorkerTaskFile } from './worker-pool.ts';
+import type { WorkerTaskConfig, WorkerTaskFile } from '../domain/batch-task.ts';
 import type { OutputDirectoryHandle } from '../output/file-output.ts';
 
 export interface BatchOrchestrationOptions<TFile extends WorkerTaskFile> {
@@ -11,12 +11,15 @@ export interface BatchOrchestrationOptions<TFile extends WorkerTaskFile> {
     supportsBrowserFolder: boolean;
     chooseNativeFolder(): Promise<string | null>;
     chooseBrowserFolder(): Promise<OutputDirectoryHandle>;
+    chooseNativeZip?: () => Promise<string | null>;
     config: WorkerTaskConfig;
     workerCount: number;
     createWorker(): Worker;
+    prepareFile?: (file: TFile) => Promise<{ file: TFile; transfer?: Transferable[] }>;
     onResult(data: BatchWorkerOutput): void | Promise<void>;
     onWorkerError(error: ErrorEvent): void;
     onFinished(): void;
+    onTargetReady?(target: Exclude<OutputTargetResult, { status: 'cancelled' }>): void;
 }
 
 export type BatchOrchestrationResult<TFile extends WorkerTaskFile> =
@@ -33,14 +36,17 @@ export async function orchestrateBatch<TFile extends WorkerTaskFile>(
         isNative: options.isNative,
         supportsBrowserFolder: options.supportsBrowserFolder,
         chooseNativeFolder: options.chooseNativeFolder,
-        chooseBrowserFolder: options.chooseBrowserFolder
+        chooseBrowserFolder: options.chooseBrowserFolder,
+        chooseNativeZip: options.chooseNativeZip
     });
     if (target.status === 'cancelled') return { status: 'cancelled', target };
+    options.onTargetReady?.(target);
     const runner = startBatchWorkers({
         files: options.files,
         config: options.config,
         workerCount: options.workerCount,
         createWorker: options.createWorker,
+        prepareFile: options.prepareFile,
         onResult: options.onResult,
         onWorkerError: options.onWorkerError,
         onFinished: options.onFinished

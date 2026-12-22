@@ -13,7 +13,7 @@ The application decrypts, encrypts, and restores resource files from RPG Maker M
 ## Features
 
 - **Batch processing:** Web Workers process files while preserving directory structure.
-- **Resource preview:** Results are organized by directory, with a lightbox for images.
+- **Low-overhead output:** Results are written directly to a folder or ZIP without image previews, reducing extra CPU and memory work during processing.
 - **Bilingual UI:** Simplified Chinese and English.
 - **Desktop file operations:** Native file/folder selection, drag-and-drop input, output directory selection, and ZIP save dialog.
 - **Multi-source file queue:** Add multiple folders and individual files, review per-entry file counts, remove entries or clear the queue, and keep pending items available while processing.
@@ -22,7 +22,7 @@ The application decrypts, encrypts, and restores resource files from RPG Maker M
 - **Responsive layout:** Place input and settings side by side on wide screens and adapt to smaller screens.
 - **ZIP export:** Streamed generation and chunked writes with progress; the temporary file is moved to its final ZIP name only after success. Failed exports attempt to remove the `.incomplete` file.
 - **Offline desktop release:** NeutralinoJS runtimes are supplied in the repository and the `app/` resources are embedded in standalone executables. Releases require neither Node.js nor network access to load frontend libraries.
-- **Modern build dependencies:** Vite 8 and NeutralinoJS 6; JSZip, FileSaver.js, and lz-string are managed by npm and copied from installed packages during packaging.
+- **Modern build dependencies:** Vite 8 and NeutralinoJS 6; fflate, lz-string, and Material Web are managed by npm and bundled into the release resources.
 
 ## Relationship to upstream
 
@@ -52,6 +52,6 @@ For browser development, run `npm run dev` and open `http://127.0.0.1:5173`. To 
 
 - Thanks to [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) for its upstream enhanced version.
 - Thanks to [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter), its original author, and contributors for the core tool and related work.
-- Thanks to the maintainers of NeutralinoJS, Vite, JSZip, FileSaver.js, lz-string, Material Web, and other dependencies.
+- Thanks to the maintainers of NeutralinoJS, Vite, fflate, lz-string, Material Web, and other dependencies.
 
 This project follows the MIT license in the repository. Upstream content and dependencies remain subject to their respective licenses; retain applicable copyright and license notices when redistributing.

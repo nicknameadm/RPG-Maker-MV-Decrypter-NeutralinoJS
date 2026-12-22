@@ -6,8 +6,7 @@ export interface WorkerResultHandlers {
     outputMode: BatchOutputMode;
     hasOutputDirectory: boolean;
     writeFile: (blob: Blob, relativePath: string, fileName: string) => Promise<void>;
-    addZipFile: (path: string, blob: Blob) => void;
-    addPreview: (blob: Blob, name: string, relativePath: string) => void;
+    addZipFile: (path: string, blob: Blob) => Promise<void> | void;
 }
 
 export interface WorkerResultSummary {
@@ -29,7 +28,7 @@ export async function handleWorkerResult(
         if (handlers.outputMode === 'folder' && handlers.hasOutputDirectory) {
             await handlers.writeFile(data.blob, data.relativePath, data.fileName);
         } else if (handlers.outputMode === 'zip') {
-            handlers.addZipFile(getZipEntryPath(data.relativePath, data.fileName), data.blob);
+            await handlers.addZipFile(getZipEntryPath(data.relativePath, data.fileName), data.blob);
         }
     } catch (error) {
         return {
@@ -39,6 +38,5 @@ export async function handleWorkerResult(
         };
     }
 
-    if (data.fileName.endsWith('.png')) handlers.addPreview(data.blob, data.fileName, data.relativePath);
     return { processed: 1, failed: 0 };
 }

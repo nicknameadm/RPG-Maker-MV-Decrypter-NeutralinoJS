@@ -18,7 +18,7 @@ Audit scope: all TypeScript source files under `src/` (44 files), reviewed on 20
 
 ## Confirmed findings and disposition
 
-- `src/domain/batch-config.ts` previously depended on worker-pool task types. Task contracts were moved to `src/domain/batch-task.ts` and re-exported by the worker pool for compatibility.
+- `src/domain/batch-config.ts` previously depended on worker-pool task types. Task contracts were moved to `src/domain/batch-task.ts`; the runner and startup modules now import them directly, and the obsolete worker-pool module was removed.
 - `src/output/worker-result.ts` previously depended on `src/workers/batch-runner.ts` for `BatchWorkerOutput`. The result union now lives in `src/domain/worker-output.ts`; the runner retains a type re-export for compatibility.
 - `src/platform/native-output.ts` redundantly declared filesystem methods already inherited from `NativeOutputFileSystem`; duplicate declarations were removed.
 - `src/output/output-target.ts` previously imported `normalizeNativeBasePath()` from `platform`. Native folder path normalization now occurs in `src/platform/native-output.ts`; `tests/business-core.test.mjs` checks drive-root normalization at the adapter boundary.

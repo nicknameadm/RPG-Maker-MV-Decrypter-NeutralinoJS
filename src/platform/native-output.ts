@@ -1,8 +1,8 @@
 import type { NativeOutputFileSystem, NativeBlobWriter } from '../output/file-output.ts';
-import type { NativeZipFileSystem } from '../output/native-zip-export.ts';
+import type { StreamingZipFileSystem } from '../output/streaming-zip.ts';
 import { normalizeNativeBasePath } from './native-file-system.ts';
 
-export interface NativeOutputFileSystemServices extends NativeOutputFileSystem, NativeZipFileSystem {
+export interface NativeOutputFileSystemServices extends NativeOutputFileSystem, StreamingZipFileSystem {
 }
 
 export interface NativeOutputPlatform {

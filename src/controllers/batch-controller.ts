@@ -2,7 +2,6 @@ import { queue, type QueueFile } from '../domain/queue-model.ts';
 import * as i18n from '../ui/i18n.ts';
 import { RPGFile } from '../core/RPGFile.ts';
 import { Decrypter } from '../core/Decrypter.ts';
-import JSZip from 'jszip';
 import Neutralino from '../platform/neutralino.ts';
 import { writeNativeBlob } from '../platform/native-file-system.ts';
 import { collectNativeDrop } from '../input/native-drop.ts';
@@ -10,7 +9,6 @@ import type { BatchRunner, BatchWorkerOutput } from '../workers/batch-runner.ts'
 import { orchestrateBatch } from '../workers/batch-orchestrator.ts';
 import { writeOutputFile, type OutputDirectoryHandle } from '../output/file-output.ts';
 import { AppearanceController } from '../ui/appearance.ts';
-import { ImagePreview } from '../ui/image-preview.ts';
 import { renderQueueList } from '../ui/queue-list.ts';
 import type { BatchOutputMode } from '../domain/batch-config.ts';
 import { saveBatchZip as saveBatchZipOperation } from '../output/save-batch-zip.ts';
@@ -31,6 +29,7 @@ import { configureBatchEnvironment } from '../ui/batch-environment.ts';
 import { processWorkerOutput } from '../workers/worker-output-handler.ts';
 import { applyBatchOrchestrationResult } from '../workers/batch-orchestration-result.ts';
 import { prepareBatchPreflight } from '../workers/batch-preflight.ts';
+import { createMemoryZipBatch, createNativeZipBatch, type StreamingZipBatch } from '../output/streaming-zip.ts';
 
 
 /**
@@ -48,12 +47,13 @@ const nativeOutput = createNativeOutputAdapter({
 }, writeNativeBlob);
 const runState = new BatchRunState();
 var batchRunner: BatchRunner<QueueFile> | null = null;
-var maxWorkers: number = navigator.hardwareConcurrency || 4;
-var zipBatch: JSZip | null = null;
+// Keep completed output blobs bounded in memory. More workers improve latency for
+// small files, while unbounded hardware concurrency multiplies large-file buffers.
+const maxWorkers = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 4));
+var zipBatch: StreamingZipBatch | null = null;
 var currentMode: ProcessMode = 'decrypt'; // 可选模式：decrypt、encrypt、restore
 var outputMode: BatchOutputMode = 'folder'; // 可选模式：folder、zip
 var appearance: AppearanceController;
-var imagePreview: ImagePreview;
 var queueView: ReturnType<typeof createQueueController>;
 var queueActions: ReturnType<typeof createQueueActions>;
 var modeController: ReturnType<typeof createBatchModeController>;
@@ -72,7 +72,6 @@ interface BatchUI {
     folderQueue: HTMLElement;
     clearQueueBtn: HTMLElement;
     logPre: HTMLElement;
-    previewGrid: HTMLElement;
     decryptCode: HTMLElement & { value: string };
     detectKeyBtn: HTMLElement;
     encryptOptions: HTMLElement;
@@ -80,9 +79,6 @@ interface BatchUI {
     themeToggle: HTMLElement;
     themeLabel: HTMLElement;
     langToggle: HTMLElement;
-    lightbox: HTMLElement;
-    lightboxImg: HTMLImageElement;
-    closeLightbox: HTMLElement;
     helpDialog: HTMLElement & { close(): void; show(): void };
     helpContent: HTMLElement;
     closeHelpBtn: HTMLElement;
@@ -114,7 +110,6 @@ function initBatch() {
         folderQueue: requiredElement('folderQueue', HTMLElement),
         clearQueueBtn: requiredElement('clearQueueBtn', HTMLElement),
         logPre: requiredElement('batchLog', HTMLElement),
-        previewGrid: requiredElement('previewGrid', HTMLElement),
         decryptCode: requiredElement('decryptCode', HTMLElement) as BatchUI['decryptCode'],
         detectKeyBtn: requiredElement('detectKeyBtn', HTMLElement),
         encryptOptions: requiredElement('encryptOptions', HTMLElement),
@@ -122,9 +117,6 @@ function initBatch() {
         themeToggle: requiredElement('themeToggle', HTMLElement),
         themeLabel: requiredElement('themeLabel', HTMLElement),
         langToggle: requiredElement('langToggle', HTMLElement),
-        lightbox: requiredElement('lightbox', HTMLElement),
-        lightboxImg: requiredElement('lightboxImg', HTMLImageElement),
-        closeLightbox: requiredElement('closeLightbox', HTMLElement),
         helpDialog: requiredElement('helpDialog', HTMLElement) as BatchUI['helpDialog'],
         helpContent: requiredElement('helpContent', HTMLElement),
         closeHelpBtn: requiredElement('closeHelpBtn', HTMLElement),
@@ -138,11 +130,6 @@ function initBatch() {
         storage: localStorage,
         matchMedia: query => window.matchMedia(query)
     });
-    imagePreview = new ImagePreview({
-        root: ui.previewGrid,
-        lightbox: ui.lightbox,
-        lightboxImage: ui.lightboxImg
-    });
     queueView = createQueueController({
         folders: () => queue.folderQueue,
         directFiles: () => queue.directFiles,
@@ -152,7 +139,6 @@ function initBatch() {
         setCount: count => { ui.fileCount.textContent = `${count} files selected`; },
         log,
         resetProgress: () => { ui.progressBar.value = 0; runState.reset(); },
-        clearPreview: () => { ui.previewGrid.innerHTML = ''; }
     });
     queueActions = createQueueActions({
         queue,
@@ -267,14 +253,15 @@ async function detectNativeKey(): Promise<void> {
 }
 
 function detectSelectedKey(file: File): void {
+    const isSystemJson = file.name.toLowerCase() === 'system.json';
     runKeyDetection({
         file,
         detector: Decrypter,
-        createFile: selected => new RPGFile(selected, null),
+        createFile: selected => new RPGFile(selected),
         onKey: key => {
             ui.decryptCode.value = key;
             log(`Key detected: ${key}`);
-            alert(`Key found: ${key}`);
+            if (!isSystemJson) alert(`Key found: ${key}`);
         },
         onMissing: () => alert('Key not found in file.')
     });
@@ -331,14 +318,10 @@ async function startBatch(): Promise<void> {
     const preflight = await prepareBatchPreflight({
         processing: runState.snapshot.processing,
         files: queue.batchFiles,
-        native: Boolean(window.Neutralino),
-        readNativeFile: path => nativeInput.readFile(path),
-        reportNoFiles: () => alert(i18n.t('msg.noFiles')),
-        reportReadError: log
+        reportNoFiles: () => alert(i18n.t('msg.noFiles'))
     });
     if (preflight.status !== 'ready') return;
     processingFiles = preflight.files;
-
     const key = ui.decryptCode.value;
 
     if (currentMode !== 'restore' && !key) {
@@ -362,6 +345,10 @@ async function startBatch(): Promise<void> {
 
     outputHandle = null;
     zipBatch = null;
+    const browserFolderUnavailable = !window.Neutralino && !('showDirectoryPicker' in window);
+    const outputWorkerCount = outputMode === 'zip' || browserFolderUnavailable
+        ? Math.min(2, maxWorkers)
+        : maxWorkers;
     const orchestration = await orchestrateBatch({
         files: processingFiles,
         mode: outputMode,
@@ -369,12 +356,33 @@ async function startBatch(): Promise<void> {
         supportsBrowserFolder: 'showDirectoryPicker' in window,
         chooseNativeFolder: () => nativeOutput.chooseFolder(),
         chooseBrowserFolder: async () => await (window as unknown as { showDirectoryPicker(): Promise<OutputDirectoryHandle> }).showDirectoryPicker(),
+        chooseNativeZip: () => nativeOutput.chooseZipDestination(),
         config: runConfig.worker,
-        workerCount: maxWorkers,
+         // ZIP entries are written in order by one stream. Two workers retain
+         // enough overlap for processing while avoiding several completed
+         // output Blobs waiting behind the same ZIP write chain.
+         workerCount: outputWorkerCount,
         createWorker: () => new Worker(new URL('../workers/worker-entry.ts', import.meta.url), { type: 'module' }),
+        prepareFile: async file => {
+            if (file instanceof File || !file.path) return { file };
+            const buffer = await nativeInput.readFile(file.path);
+            const prepared = { ...file, buffer };
+            return { file: prepared, transfer: [buffer] };
+        },
         onResult: handleWorkerOutput,
         onWorkerError: error => log(`${i18n.t('msg.workerError')}: ${error.message}`),
-        onFinished: finishBatch
+        onFinished: finishBatch,
+        onTargetReady: target => {
+            outputMode = target.mode;
+            if (target.mode === 'zip') {
+                const nativeDestination = target.status === 'ready' && typeof target.handle === 'string'
+                    ? target.handle
+                    : null;
+                zipBatch = nativeDestination
+                    ? createNativeZipBatch(nativeOutput.fileSystem, nativeDestination)
+                    : createMemoryZipBatch();
+            }
+        }
     });
     const started = applyBatchOrchestrationResult(orchestration, {
         cancelledMessage: i18n.t('msg.cancelled'),
@@ -384,10 +392,16 @@ async function startBatch(): Promise<void> {
         setStartDisabled: disabled => { ui.startBtn.disabled = disabled; },
         showAlert: message => alert(message),
         log,
-        applyTarget: (mode, handle) => { outputMode = mode; outputHandle = handle; },
-        startZip: () => { zipBatch = new JSZip(); }
-    });
-    if (started && orchestration.status === 'started') batchRunner = orchestration.runner;
+         applyTarget: (mode, handle) => { outputMode = mode; outputHandle = handle; },
+         startZip: () => {}
+     });
+    if (started && orchestration.status === 'started') {
+        batchRunner = orchestration.runner;
+    } else {
+        const abandonedZip = zipBatch as StreamingZipBatch | null;
+        zipBatch = null;
+        if (abandonedZip) await abandonedZip.abort();
+    }
 }
 
 async function handleWorkerOutput(data: BatchWorkerOutput): Promise<void> {
@@ -397,9 +411,8 @@ async function handleWorkerOutput(data: BatchWorkerOutput): Promise<void> {
         writeFile: saveFileToDisk,
         addZipFile: (path, blob) => {
             if (!zipBatch) throw new Error('ZIP output is not initialized.');
-            zipBatch.file(path, blob);
+            return zipBatch.addFile(path, blob);
         },
-        addPreview: (blob, name, relativePath) => addPreview(blob, name, relativePath)
     }, {
         progress: value => { ui.progressBar.value = value; },
         status: value => { ui.statusText.textContent = value; },
@@ -421,15 +434,14 @@ async function saveFileToDisk(blob: Blob, relativePath: string, fileName: string
     );
 }
 
-function addPreview(blob: Blob, name: string, relativePath: string): void {
-    imagePreview.add(blob, name, relativePath);
-}
-
 function finishBatch(): void {
     runState.finish(Boolean(zipBatch));
     const { failed } = runState.snapshot;
     const runner = batchRunner;
     batchRunner = null;
+    // The queue remains available for another run, while this per-run copy no
+    // longer needs to retain file descriptors or native path objects.
+    processingFiles = [];
     if (zipBatch) ui.progressBar.style.display = 'block';
     completeBatch({
         hasZip: Boolean(zipBatch), failed, doneLabel: i18n.t('status.done'), runner,
@@ -446,14 +458,12 @@ async function saveBatchZip(): Promise<void> {
         ui.statusText.textContent = 'Generating and writing ZIP: 0%';
         if (!zipBatch) throw new Error('ZIP output is not initialized.');
         await saveBatchZipOperation({
-            chooseDestination: () => nativeOutput.chooseZipDestination(),
             zip: zipBatch,
-            fileSystem: nativeOutput.fileSystem,
+            saveBrowserZip: blob => downloadZip(blob),
             onProgress(percent) {
                 ui.progressBar.value = percent / 100;
                 ui.statusText.textContent = `Generating and writing ZIP: ${Math.floor(percent)}%`;
             },
-            onCancelled: () => log(i18n.t('msg.cancelled')),
             onSaved: () => {
                 ui.progressBar.value = 1;
                 ui.statusText.textContent = i18n.t('status.done');
@@ -463,9 +473,6 @@ async function saveBatchZip(): Promise<void> {
                 ui.statusText.textContent = 'ZIP save failed.';
                 ui.progressBar.value = 0;
                 log(`${i18n.t('msg.saveError')}: ${error instanceof Error ? error.message : String(error)}`);
-            },
-            onCleanupError(cleanupError) {
-                log(`Could not remove incomplete ZIP: ${cleanupError instanceof Error ? cleanupError.message : cleanupError}`);
             }
         });
     } catch (error) {
@@ -477,6 +484,15 @@ async function saveBatchZip(): Promise<void> {
         runState.cancel();
         ui.startBtn.disabled = false;
     }
+}
+
+function downloadZip(blob: Blob): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'batch_output.zip';
+    link.click();
+    URL.revokeObjectURL(url);
 }
 
 window.addEventListener('load', initBatch);
