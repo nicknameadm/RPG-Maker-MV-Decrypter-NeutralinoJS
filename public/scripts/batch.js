@@ -1,11 +1,11 @@
+import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from './resource-types.js';
+import { queue } from './queue-model.js';
+
 /**
  * Batch Processing Logic (M3 UI Version)
  */
 
-var batchFiles = [];
 var processingFiles = [];
-var folderQueue = [];
-var directFiles = [];
 var outputHandle = null;
 var isProcessing = false;
 var workers = [];
@@ -257,19 +257,17 @@ async function loadDroppedNativeFiles(dataTransfer) {
                 }
             }
             if (standaloneFiles.length > 0) {
-                directFiles.push(...standaloneFiles);
+                queue.addDirectFiles(standaloneFiles);
             }
         }
 
         if (directoryGroups.length === 0 && droppedFiles.length > 0) {
             // 单独文件统一进入一个队列，不按文件名拆分队列。
-            directFiles.push(...droppedFiles);
-            rebuildBatchFiles();
+            queue.addDirectFiles(droppedFiles);
             updateSelectedFiles();
         } else if (directoryGroups.length > 0) {
             directoryGroups.forEach(group => addFolderFiles(group.files, group.name));
-            if (directFiles.length > 0) {
-                rebuildBatchFiles();
+            if (queue.directFiles.length > 0) {
                 updateSelectedFiles();
             }
         }
@@ -284,7 +282,7 @@ async function loadDroppedNativeFiles(dataTransfer) {
 async function selectNativeFiles() {
     const paths = await Neutralino.os.showOpenDialog('Select files', {
         multiSelections: true,
-        filters: [{ name: 'RPG Maker resources', extensions: ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'] }]
+        filters: [{ name: 'RPG Maker resources', extensions: SUPPORTED_RESOURCE_EXTENSIONS }]
     });
     if (paths?.length) await loadNativeFiles(paths);
 }
@@ -311,54 +309,38 @@ async function selectNativeFolder() {
     }
 }
 
-function isSupportedResource(name) {
-    return ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'].includes(name.split('.').pop().toLowerCase());
-}
-
 async function loadNativeFiles(paths) {
     const files = paths.filter(path => isSupportedResource(path)).map(path => ({
         path,
         name: path.split(/[\\/]/).pop(),
         relativePath: path.split(/[\\/]/).pop()
     }));
-    directFiles.push(...files);
-    rebuildBatchFiles();
+    queue.addDirectFiles(files);
     updateSelectedFiles();
 }
 
 function addFolderFiles(files, name, displayName = name) {
     if (!files.length) return;
-    const folder = { id: `folder-${Date.now()}-${folderQueue.length}`, name, displayName, files };
-    files.forEach(file => { file.folderId = folder.id; });
-    folderQueue.push(folder);
-    rebuildBatchFiles();
+    queue.addFolder(files, name, displayName);
     updateSelectedFiles();
 }
 
 function removeFolder(id) {
     if (isProcessing) return;
-    folderQueue = folderQueue.filter(folder => folder.id !== id);
-    rebuildBatchFiles();
+    queue.removeFolder(id);
     updateSelectedFiles();
 }
 
 function removeDirectFiles() {
     if (isProcessing) return;
-    directFiles = [];
-    rebuildBatchFiles();
+    queue.clearDirectFiles();
     updateSelectedFiles();
 }
 
 function clearQueue() {
     if (isProcessing) return;
-    folderQueue = [];
-    directFiles = [];
-    batchFiles = [];
+    queue.clear();
     updateSelectedFiles();
-}
-
-function rebuildBatchFiles() {
-    batchFiles = [...directFiles, ...folderQueue.flatMap(folder => folder.files)];
 }
 
 function groupBrowserFolders(files) {
@@ -374,9 +356,9 @@ function groupBrowserFolders(files) {
 }
 
 function updateSelectedFiles() {
-    ui.fileCount.textContent = `${batchFiles.length} files selected`;
+    ui.fileCount.textContent = `${queue.batchFiles.length} files selected`;
     renderFolderQueue();
-    log(`Selected ${batchFiles.length} valid files.`);
+    log(`Selected ${queue.batchFiles.length} valid files.`);
     ui.progressBar.value = 0;
     processedCount = 0;
     failedCount = 0;
@@ -386,13 +368,13 @@ function updateSelectedFiles() {
 function renderFolderQueue() {
     if (!ui.folderQueue) return;
     ui.folderQueue.innerHTML = '';
-    const queues = [...folderQueue];
-    if (directFiles.length > 0) {
+    const queues = [...queue.folderQueue];
+    if (queue.directFiles.length > 0) {
         queues.push({
             id: 'direct-files',
             name: window.i18n.t('queue.singleFiles'),
             displayName: window.i18n.t('queue.singleFiles'),
-            files: directFiles,
+            files: queue.directFiles,
             remove: removeDirectFiles
         });
     }
@@ -512,8 +494,7 @@ function handleFileSelect(e) {
     }
 
     files = files.filter(f => {
-        const ext = f.name.split('.').pop().toLowerCase();
-        return ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'].includes(ext);
+        return isSupportedResource(f.name);
     });
 
     if (e.target === ui.folderInput) {
@@ -522,8 +503,7 @@ function handleFileSelect(e) {
         files.forEach(file => {
             file.relativePath = file.webkitRelativePath || file.name;
         });
-        directFiles.push(...files);
-        rebuildBatchFiles();
+        queue.addDirectFiles(files);
         updateSelectedFiles();
     }
     if (e.target?.value) e.target.value = '';
@@ -556,14 +536,14 @@ document.getElementById('systemFileDetect').addEventListener('change', (e) => {
 
 async function startBatch() {
     if (isProcessing) return;
-    if (batchFiles.length === 0) {
+    if (queue.batchFiles.length === 0) {
         alert(window.i18n.t('msg.noFiles'));
         return;
     }
 
     if (window.Neutralino) {
         try {
-            processingFiles = await Promise.all(batchFiles.map(async file => {
+            processingFiles = await Promise.all(queue.batchFiles.map(async file => {
                 if (file instanceof File) return file;
                 return {
                     ...file,
@@ -575,7 +555,7 @@ async function startBatch() {
             return;
         }
     } else {
-        processingFiles = [...batchFiles];
+        processingFiles = [...queue.batchFiles];
     }
 
     const key = ui.decryptCode.value;
