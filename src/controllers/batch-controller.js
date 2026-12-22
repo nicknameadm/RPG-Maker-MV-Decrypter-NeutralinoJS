@@ -2,7 +2,7 @@ import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from '../domain/re
 import { queue } from '../domain/queue-model.ts';
 import * as i18n from '../ui/i18n.ts';
 import { RPGFile } from '../core/RPGFile.ts';
-import { Decrypter } from '../core/Decrypter.js';
+import { Decrypter } from '../core/Decrypter';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 
@@ -637,7 +637,7 @@ async function startBatch() {
     idleWorkers = [];
     for (let i = 0; i < maxWorkers; i++) {
         try {
-            const w = new Worker(new URL('../workers/worker-entry.js', import.meta.url), {
+            const w = new Worker(new URL('../workers/worker-entry.ts', import.meta.url), {
                 type: 'module'
             });
             w.onmessage = handleWorkerMessage;

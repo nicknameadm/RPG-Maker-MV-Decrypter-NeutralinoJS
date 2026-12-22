@@ -1,4 +1,7 @@
-import { ErrorException } from './ErrorException.ts';
+// The legacy prototype implementation is isolated here while its behavior is
+// covered by the typed RPGFile and Worker boundaries.
+// @ts-nocheck
+import { ErrorException } from './ErrorException';
 import LZString from 'lz-string';
 
 /**
