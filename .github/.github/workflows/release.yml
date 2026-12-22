@@ -1,0 +1,77 @@
+name: Build and release standalone apps
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            runner: windows-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-win_x64.exe
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-windows-x64.exe
+          - target: linux-x64
+            runner: ubuntu-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-linux_x64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-linux-x64
+          - target: macos-x64
+            runner: macos-13
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_x64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-x64
+          - target: macos-arm64
+            runner: macos-latest
+            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_arm64
+            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-arm64
+
+    steps:
+      - name: Check out source
+        # v6 detects and initializes SHA-256 repositories correctly.
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmmirror.com
+
+      - name: Install dependencies
+        run: npm ci --fetch-timeout=15000 --fetch-retries=0
+
+      - name: Build embedded standalone app
+        run: npm run build
+
+      - name: Stage executable
+        shell: pwsh
+        run: |
+          $source = Join-Path 'dist/RPG-Maker-MV-Decrypter-NeutralinoJS' '${{ matrix.binary }}'
+          $target = '${{ matrix.asset }}'
+          if (-not (Test-Path $source)) { throw "Standalone executable missing: $source" }
+          Copy-Item $source $target
+
+      - name: Make Linux executable runnable
+        if: startsWith(matrix.target, 'linux-')
+        run: chmod +x '${{ matrix.asset }}'
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: RPG-Maker-MV-Decrypter-NeutralinoJS v1.2.0
+          body: |
+            本次更新优化了桌面布局，并加入可持续维护的多来源文件队列。现在可以连续添加多个目录和多个单文件来源，查看各队列项目及文件数量，也可以单独移除项目或清空队列。修复了多目录和多文件拖放时后续项目丢失的问题，并保留目录结构。
+
+            开始处理后，待处理项目仍保留在队列中。明暗主题首次启动时跟随系统，手动选择会保存在本机；界面也会根据屏幕宽度调整排列。
+
+            Windows、Linux 和 macOS 的独立运行程序将在构建完成后作为附件提供。
+          files: ${{ matrix.asset }}

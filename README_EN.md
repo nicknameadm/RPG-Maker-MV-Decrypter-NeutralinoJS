@@ -16,6 +16,14 @@ The application decrypts, encrypts, and restores resource files from RPG Maker M
 - **Resource preview:** Results are organized by directory, with a lightbox for images.
 - **Bilingual UI:** Simplified Chinese and English.
 - **Desktop file operations:** Native file/folder selection, drag-and-drop input, output directory selection, and ZIP save dialog.
+- **Multi-source file queue:** Add multiple folders and individual files, review per-entry file counts, remove entries or clear the queue, and keep pending items available while processing.
+- **Batch drag and drop:** Drop multiple folders or files at once while preserving folder structure.
+- **Light and dark themes:** Follow the system theme on first launch, or choose a theme manually and keep that preference.
+- **Responsive layout:** Place input and settings side by side on wide screens and adapt to smaller screens.
+- **Multi-source queue:** Add multiple folders and individual files over time, review each queue entry and its file count, remove entries or clear the queue, and keep pending items available while processing.
+- **Flexible drag and drop:** Drop multiple folders or individual files at once while preserving folder structure.
+- **Theme preference:** Follow the system light/dark theme on first launch, or choose a theme manually and keep that preference.
+- **Wide-screen layout:** Show the input area beside settings, with a responsive vertical layout on smaller screens.
 - **ZIP export:** Streamed generation and chunked writes with progress; the temporary file is moved to its final ZIP name only after success. Failed exports attempt to remove the `.incomplete` file.
 - **Offline desktop release:** NeutralinoJS runtimes are supplied in the repository and the `app/` resources are embedded in standalone executables. Releases require neither Node.js nor network access to load frontend libraries.
 - **Modern build dependencies:** Vite 8 and NeutralinoJS 6; JSZip, FileSaver.js, and lz-string are managed by npm and copied from installed packages during packaging.

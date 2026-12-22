@@ -1,6 +1,6 @@
 {
   "name": "rpg-maker-mv-decrypter-neutralinojs",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "You can decrypt RPG-Maker-MV Resource Files (.rpgmvp, .rpgmvm or .rpgmvo) with this project",
   "keywords": [

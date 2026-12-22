@@ -23,17 +23,20 @@
 	<div class="app-container">
 		<!-- Top App Bar -->
 		<header class="top-app-bar">
-			<md-icon-button>
-				<md-icon>menu</md-icon>
-			</md-icon-button>
-			<span class="headline-small" data-i18n="app.title">RPG MV MZDecrypter</span>
+			<span class="headline-small" data-i18n="app.title">RPG 解包器</span>
 			<div class="spacer"></div>
-			<md-icon-button id="langToggle" data-i18n-tooltip="tooltip.lang">
-				<md-icon>language</md-icon>
-			</md-icon-button>
-			<md-icon-button id="themeToggle" data-i18n-tooltip="tooltip.theme">
-				<md-icon>dark_mode</md-icon>
-			</md-icon-button>
+			<div class="top-bar-control">
+				<md-icon-button id="langToggle" data-i18n-tooltip="tooltip.lang">
+					<md-icon>language</md-icon>
+				</md-icon-button>
+				<span class="top-bar-control-label" id="langLabel" data-i18n="label.lang">中文</span>
+			</div>
+			<div class="top-bar-control">
+				<md-icon-button id="themeToggle" data-i18n-tooltip="tooltip.theme">
+					<md-icon>brightness_7</md-icon>
+				</md-icon-button>
+				<span class="top-bar-control-label" id="themeLabel">切换暗色</span>
+			</div>
 		</header>
 
 		<!-- Main Content -->
@@ -59,22 +62,29 @@
 
 			<!-- Action Area -->
 			<div class="action-area">
-
-				<!-- Folder Drop Zone -->
-				<div id="dropZone" class="drop-zone">
-					<md-icon class="drop-icon">folder_open</md-icon>
-					<span class="title-large" data-i18n="drop.title">Drop Folder Here</span>
-					<span class="body-medium" data-i18n="drop.or">or</span>
-					<md-filled-button id="selectFolderBtn">
-						<md-icon slot="icon">create_new_folder</md-icon>
-						<span data-i18n="btn.selectFolder">Select Folder</span>
-					</md-filled-button>
-					<div class="secondary-actions">
-						<md-text-button id="selectFilesBtn">
-							<span data-i18n="btn.selectFiles">Select Single Files</span>
-						</md-text-button>
+				<section class="input-column">
+					<div id="dropZone" class="drop-zone">
+						<md-icon class="drop-icon">folder_open</md-icon>
+						<span class="title-large" data-i18n="drop.title">Drop Folder Here</span>
+						<span class="body-medium" data-i18n="drop.or">or</span>
+						<md-filled-button id="selectFolderBtn">
+							<md-icon slot="icon">create_new_folder</md-icon>
+							<span data-i18n="btn.selectFolder">Select Folder</span>
+						</md-filled-button>
+						<div class="secondary-actions">
+							<md-text-button id="selectFilesBtn">
+								<span data-i18n="btn.selectFiles">Select Single Files</span>
+							</md-text-button>
+						</div>
 					</div>
-				</div>
+					<div class="queue-panel">
+						<div class="queue-header">
+							<span class="label-large" data-i18n="queue.title">队列</span>
+							<md-text-button id="clearQueueBtn" data-i18n="queue.clear">清空</md-text-button>
+						</div>
+						<div id="folderQueue" class="folder-queue" aria-live="polite"></div>
+					</div>
+				</section>
 
 				<!-- Settings Card (Context Aware) -->
 				<div class="settings-card">
