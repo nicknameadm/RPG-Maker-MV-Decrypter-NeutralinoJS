@@ -1,6 +1,6 @@
 import LZString from 'lz-string';
-import { ErrorException } from './ErrorException';
-import { RPGFile } from './RPGFile';
+import { ErrorException } from './ErrorException.ts';
+import { RPGFile } from './RPGFile.ts';
 
 type FileMode = 'restore' | 'encrypt' | 'decrypt';
 type FileCallback = (file: RPGFile, error: unknown) => void;

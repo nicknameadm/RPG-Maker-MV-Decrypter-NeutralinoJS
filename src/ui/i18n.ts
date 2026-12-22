@@ -116,7 +116,7 @@ export function t(key: string): string {
     return translations[activeLanguage][key] || key;
 }
 
-export function updatePage(): void {
+function updatePage(): void {
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
         if (key && translations[activeLanguage][key]) {

@@ -2,21 +2,8 @@
  * Worker for Batch Processing
  */
 
-import { RPGFile } from '../core/RPGFile';
-import { Decrypter } from '../core/Decrypter';
-
-interface DecrypterInstance {
-    ignoreFakeHeader: boolean;
-    headerLen: number;
-    signature: string;
-    version: string;
-    remain: string;
-    decryptFile(file: RPGFile, callback: (file: RPGFile, error: unknown) => void): void;
-    encryptFile(file: RPGFile, callback: (file: RPGFile, error: unknown) => void): void;
-    restoreHeader(file: RPGFile, callback: (file: RPGFile, error: unknown) => void): void;
-}
-
-const DecrypterConstructor = Decrypter as unknown as new (encryptionKey: string) => DecrypterInstance;
+import { RPGFile } from '../core/RPGFile.ts';
+import { Decrypter } from '../core/Decrypter.ts';
 
 interface WorkerFileData {
     buffer?: ArrayBuffer;
@@ -48,9 +35,9 @@ RPGFile.prototype.createBlobUrl = function (toNormal) {
 
 self.onmessage = function (event: MessageEvent<WorkerRequest>): void {
     const data = event.data;
-    const file = 'buffer' in data.file && data.file.buffer
-        ? new File([data.file.buffer], data.file.name)
-        : data.file as File;
+    const file: File = data.file instanceof File
+        ? data.file
+        : new File([data.file.buffer ?? new ArrayBuffer(0)], data.file.name);
     const mode = data.mode;
     const key = data.key;
     const header = data.header;
@@ -58,7 +45,7 @@ self.onmessage = function (event: MessageEvent<WorkerRequest>): void {
     const rpgFile = new RPGFile(file, null);
     rpgFile.rpgMakerMz = data.isMz;
 
-    const decrypter = new DecrypterConstructor(key);
+    const decrypter = new Decrypter(key);
     if (header) {
         decrypter.ignoreFakeHeader = header.ignoreFake;
         decrypter.headerLen = header.len;
