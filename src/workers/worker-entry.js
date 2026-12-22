@@ -2,7 +2,7 @@
  * Worker for Batch Processing
  */
 
-import { RPGFile } from '../core/RPGFile.js';
+import { RPGFile } from '../core/RPGFile.ts';
 import { Decrypter } from '../core/Decrypter.js';
 
 // Override createBlobUrl to avoid window.URL usage and just keep the content

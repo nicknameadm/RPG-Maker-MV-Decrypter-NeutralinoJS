@@ -1,4 +1,4 @@
-import { ErrorException } from './ErrorException.js';
+import { ErrorException } from './ErrorException.ts';
 import LZString from 'lz-string';
 
 /**

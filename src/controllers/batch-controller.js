@@ -1,7 +1,7 @@
 import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from '../domain/resource-types.ts';
 import { queue } from '../domain/queue-model.ts';
 import * as i18n from '../ui/i18n.ts';
-import { RPGFile } from '../core/RPGFile.js';
+import { RPGFile } from '../core/RPGFile.ts';
 import { Decrypter } from '../core/Decrypter.js';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
