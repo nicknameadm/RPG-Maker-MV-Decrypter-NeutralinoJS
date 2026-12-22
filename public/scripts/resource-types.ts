@@ -14,11 +14,12 @@ export const SUPPORTED_RESOURCE_EXTENSIONS = Object.freeze([
     'png',
     'ogg',
     'm4a'
-]);
+]) as readonly string[];
 
 const supportedResourceExtensions = new Set(SUPPORTED_RESOURCE_EXTENSIONS);
 
-export function isSupportedResource(name) {
+export function isSupportedResource(name: string | null | undefined): boolean {
     if (!name || typeof name !== 'string') return false;
-    return supportedResourceExtensions.has(name.split('.').pop().toLowerCase());
+    const extension = name.split('.').pop()?.toLowerCase();
+    return extension ? supportedResourceExtensions.has(extension) : false;
 }

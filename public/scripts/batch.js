@@ -1,5 +1,5 @@
-import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from './resource-types.js';
-import { queue } from './queue-model.js';
+import { isSupportedResource, SUPPORTED_RESOURCE_EXTENSIONS } from './resource-types.ts';
+import { queue } from './queue-model.ts';
 
 /**
  * Batch Processing Logic (M3 UI Version)

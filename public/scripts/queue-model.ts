@@ -5,23 +5,37 @@
  * Files are intentionally kept as the original objects so browser File and
  * Neutralino file descriptors continue through the existing pipeline intact.
  */
-export class QueueModel {
-    constructor() {
-        this.folderQueue = [];
-        this.directFiles = [];
-    }
+export interface NativeQueueFile {
+    path: string;
+    name: string;
+    relativePath: string;
+    buffer?: ArrayBuffer;
+}
 
-    get batchFiles() {
+export type QueueFile = (File | NativeQueueFile) & { folderId?: string };
+
+export interface QueueFolder {
+    id: string;
+    name: string;
+    displayName: string;
+    files: QueueFile[];
+}
+
+export class QueueModel {
+    folderQueue: QueueFolder[] = [];
+    directFiles: QueueFile[] = [];
+
+    get batchFiles(): QueueFile[] {
         return [...this.directFiles, ...this.folderQueue.flatMap(folder => folder.files)];
     }
 
-    addDirectFiles(files) {
+    addDirectFiles(files: QueueFile[]): void {
         this.directFiles.push(...files);
     }
 
-    addFolder(files, name, displayName = name) {
+    addFolder(files: QueueFile[], name: string, displayName = name): QueueFolder | null {
         if (!files.length) return null;
-        const folder = {
+        const folder: QueueFolder = {
             id: `folder-${Date.now()}-${this.folderQueue.length}`,
             name,
             displayName,
@@ -32,15 +46,15 @@ export class QueueModel {
         return folder;
     }
 
-    removeFolder(id) {
+    removeFolder(id: string): void {
         this.folderQueue = this.folderQueue.filter(folder => folder.id !== id);
     }
 
-    clearDirectFiles() {
+    clearDirectFiles(): void {
         this.directFiles = [];
     }
 
-    clear() {
+    clear(): void {
         this.folderQueue = [];
         this.directFiles = [];
     }
