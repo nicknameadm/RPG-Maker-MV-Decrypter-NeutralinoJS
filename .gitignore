@@ -1,7 +1,7 @@
 node_modules/
 dist/
-.build/
-resources/
+app/
+public/vendor/
 *.log
 .DS_Store
 bin/.tmp/

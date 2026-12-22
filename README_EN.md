@@ -17,7 +17,7 @@ The application decrypts, encrypts, and restores resource files from RPG Maker M
 - **Bilingual UI:** Simplified Chinese and English.
 - **Desktop file operations:** Native file/folder selection, drag-and-drop input, output directory selection, and ZIP save dialog.
 - **ZIP export:** Streamed generation and chunked writes with progress; the temporary file is moved to its final ZIP name only after success. Failed exports attempt to remove the `.incomplete` file.
-- **Offline desktop release:** NeutralinoJS runtimes are supplied in the repository and resources are embedded in standalone executables. Releases require neither Node.js nor network access to load frontend libraries.
+- **Offline desktop release:** NeutralinoJS runtimes are supplied in the repository and the `app/` resources are embedded in standalone executables. Releases require neither Node.js nor network access to load frontend libraries.
 - **Modern build dependencies:** Vite 8 and NeutralinoJS 6; JSZip, FileSaver.js, and lz-string are managed by npm and copied from installed packages during packaging.
 
 ## Relationship to upstream
