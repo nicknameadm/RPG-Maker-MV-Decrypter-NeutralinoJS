@@ -22,7 +22,7 @@
       "center": true,
       "fullScreen": false,
       "alwaysOnTop": false,
-      "icon": "/app/favicon.png",
+      "icon": "/app/assets/favicon.png",
       "enableInspector": false,
       "borderless": false,
       "maximize": false,

@@ -61,6 +61,5 @@ await run('npm', ['run', 'build:release'], 180_000);
 // Vite's app directory and the vendor copies created for the build are staging data.
 await rm(application, { recursive: true, force: true });
 await rm(path.join(root, 'public', 'vendor'), { recursive: true, force: true });
-await rm(path.join(root, 'public', 'fonts', 'material-symbols-outlined.woff2'), { force: true });
 await rm(path.join(bundledRuntimeDirectory, '.tmp'), { recursive: true, force: true });
 console.log(`Standalone NeutralinoJS application built in ${distribution}`);

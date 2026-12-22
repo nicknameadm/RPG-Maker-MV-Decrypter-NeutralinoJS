@@ -5,6 +5,7 @@ import { RPGFile } from '../core/RPGFile.ts';
 import { Decrypter } from '../core/Decrypter';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import * as Neutralino from '@neutralinojs/lib';
 
 /**
  * Batch Processing Logic (M3 UI Version)
