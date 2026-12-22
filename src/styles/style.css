@@ -1,3 +1,5 @@
+@import 'material-symbols/outlined.css';
+
 :root {
 	/* M3 Color Scheme (Light - Default) */
 	--md-sys-color-primary: #6750A4;
@@ -689,13 +691,6 @@ body {
 	line-height: 1.5;
 	color: var(--md-sys-color-on-surface-variant);
 }
-@font-face {
-	font-family: 'Material Symbols Outlined';
-	font-style: normal;
-	font-weight: 400;
-	src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
-}
-
 md-icon {
 	font-family: 'Material Symbols Outlined';
 }

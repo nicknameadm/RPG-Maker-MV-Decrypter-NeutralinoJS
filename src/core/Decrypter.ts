@@ -484,16 +484,3 @@ Decrypter.searchEncryptionCode = function(fileContent, searchParam, lzString) {
 Decrypter.byteToHex = function(byte) {
 	return ('0' + (byte & 0xFF).toString(16)).slice(-2);
 };
-
-/**
- * Check if the string only has HEX-Chars (0-9 & A-F)
- *
- * @param {string} string - String to verify
- * @returns {boolean} - true if string is valid else false
- */
-Decrypter.checkHexChars = function(string) {
-	var regex = new RegExp(/^[A-Fa-f0-9]+$/);
-
-	return regex.test(string);
-};
-
