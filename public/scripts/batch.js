@@ -3,6 +3,9 @@
  */
 
 var batchFiles = [];
+var processingFiles = [];
+var folderQueue = [];
+var directFiles = [];
 var outputHandle = null;
 var isProcessing = false;
 var workers = [];
@@ -12,10 +15,10 @@ var processedCount = 0;
 var totalCount = 0;
 var failedCount = 0;
 var zipBatch = null;
-var currentMode = 'decrypt'; // 'decrypt', 'encrypt', 'restore'
-var outputMode = 'folder'; // 'folder', 'zip'
+var currentMode = 'decrypt'; // 可选模式：decrypt、encrypt、restore
+var outputMode = 'folder'; // 可选模式：folder、zip
 
-// UI Elements
+// 界面元素
 var ui = {
     tabs: null,
     dropZone: null,
@@ -27,6 +30,8 @@ var ui = {
     progressBar: null,
     statusText: null,
     fileCount: null,
+    folderQueue: null,
+    clearQueueBtn: null,
     logPre: null,
     previewGrid: null,
     decryptCode: null,
@@ -34,6 +39,7 @@ var ui = {
     encryptOptions: null,
     verifyHeader: null,
     themeToggle: null,
+    themeLabel: null,
     langToggle: null,
     lightbox: null,
     lightboxImg: null,
@@ -45,7 +51,7 @@ var ui = {
 };
 
 function initBatch() {
-    // Bind UI Elements
+    // 绑定界面元素
     ui.tabs = document.getElementById('modeTabs');
     ui.dropZone = document.getElementById('dropZone');
     ui.folderInput = document.getElementById('folderInput');
@@ -56,6 +62,8 @@ function initBatch() {
     ui.progressBar = document.getElementById('progressBar');
     ui.statusText = document.getElementById('statusText');
     ui.fileCount = document.getElementById('fileCount');
+    ui.folderQueue = document.getElementById('folderQueue');
+    ui.clearQueueBtn = document.getElementById('clearQueueBtn');
     ui.logPre = document.getElementById('batchLog');
     ui.previewGrid = document.getElementById('previewGrid');
     ui.decryptCode = document.getElementById('decryptCode');
@@ -63,12 +71,13 @@ function initBatch() {
     ui.encryptOptions = document.getElementById('encryptOptions');
     ui.verifyHeader = document.getElementById('verifyHeader');
     ui.themeToggle = document.getElementById('themeToggle');
+    ui.themeLabel = document.getElementById('themeLabel');
     ui.langToggle = document.getElementById('langToggle');
     ui.lightbox = document.getElementById('lightbox');
     ui.lightboxImg = document.getElementById('lightboxImg');
     ui.closeLightbox = document.getElementById('closeLightbox');
 
-    // Help Dialog Elements
+    // 帮助对话框元素
     ui.helpDialog = document.getElementById('helpDialog');
     ui.helpContent = document.getElementById('helpContent');
     ui.closeHelpBtn = document.getElementById('closeHelpBtn');
@@ -83,7 +92,7 @@ function initBatch() {
         document.getElementById('systemFileDetect').style.display = 'none';
     }
 
-    // Event Listeners
+    // 注册事件监听器
     ui.tabs.addEventListener('change', handleModeChange);
 
     if (!window.Neutralino) {
@@ -100,14 +109,15 @@ function initBatch() {
     if (!window.Neutralino) ui.detectKeyBtn.addEventListener('click', detectKey);
     ui.themeToggle.addEventListener('click', toggleTheme);
     ui.langToggle.addEventListener('click', toggleLang);
+    ui.clearQueueBtn.addEventListener('click', clearQueue);
 
-    // Lightbox
+    // 图片预览灯箱
     ui.closeLightbox.addEventListener('click', () => ui.lightbox.classList.add('hidden'));
     ui.lightbox.addEventListener('click', (e) => {
         if (e.target === ui.lightbox) ui.lightbox.classList.add('hidden');
     });
 
-    // Help Dialog
+    // 帮助对话框
     ui.closeHelpBtn.addEventListener('click', () => ui.helpDialog.close());
     document.querySelectorAll('.help-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -117,42 +127,78 @@ function initBatch() {
         });
     });
 
-    // Drag & Drop
+    // 拖放处理：在整个窗口拦截，避免 WebView 将文件当作导航目标打开。
+    document.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ui.dropZone.classList.add('drag-over');
+    }, true);
+    document.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ui.dropZone.classList.remove('drag-over');
+        if (window.Neutralino) loadDroppedNativeFiles(e.dataTransfer);
+        else handleFileSelect(e);
+    }, true);
+
     ui.dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        ui.dropZone.classList.add('drag-over');
+        e.stopPropagation();
     });
     ui.dropZone.addEventListener('dragleave', () => {
         ui.dropZone.classList.remove('drag-over');
     });
     ui.dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
-        ui.dropZone.classList.remove('drag-over');
-        if (window.Neutralino) loadDroppedNativeFiles(e.dataTransfer);
-        else handleFileSelect(e);
+        e.stopPropagation();
     });
 
-    // Check for file protocol
+    // 检查当前是否通过 file 协议运行
     if (window.location.protocol === 'file:') {
         log(window.i18n.t('warn.fileProtocol'));
     }
 
     updateUIForMode();
+    initializeTheme();
 
-    // Initial i18n update
+    // 初始化多语言界面
     window.i18n.setLanguage(window.i18n.currentLang());
 }
 
 async function loadDroppedNativeFiles(dataTransfer) {
-    const files = [];
-    const items = Array.from(dataTransfer.items || []);
+    // 必须在进入异步遍历前读取所有项目，否则部分 WebView 会在第一次
+    // await 之后使后续 DataTransferItem 失效。
+    const items = [];
+    const transferItems = dataTransfer.items || [];
+    for (let index = 0; index < transferItems.length; index++) {
+        const item = transferItems[index];
+        const entry = item.webkitGetAsEntry?.();
+        const file = entry?.isFile ? item.getAsFile?.() : item.getAsFile?.();
+        items.push({ entry, file });
+    }
+    const directoryGroups = [];
+    const droppedFiles = [];
 
-    async function visitEntry(entry, relativePath = '') {
+    const knownFiles = new Set();
+
+    function addDroppedFile(file, relativePath) {
+        if (!file || !isSupportedResource(file.name)) return;
+        const key = file.path || file.webkitRelativePath || relativePath || file.name;
+        if (knownFiles.has(key)) return;
+        file.relativePath = relativePath || file.webkitRelativePath || file.name;
+        knownFiles.add(key);
+        droppedFiles.push(file);
+    }
+
+    async function visitEntry(entry, relativePath, files) {
         if (entry.isFile) {
             await new Promise((resolve, reject) => entry.file(file => {
                 if (isSupportedResource(file.name)) {
-                    file.relativePath = relativePath || file.name;
-                    files.push(file);
+                    const key = file.path || relativePath || file.name;
+                    if (!files.some(item => (item.path || item.relativePath || item.name) === key)) {
+                        file.relativePath = relativePath || file.name;
+                        files.push(file);
+                    }
                 }
                 resolve();
             }, reject));
@@ -168,29 +214,66 @@ async function loadDroppedNativeFiles(dataTransfer) {
                 const childRelativePath = relativePath
                     ? `${relativePath}/${child.name}`
                     : child.name;
-                await visitEntry(child, childRelativePath);
+                await visitEntry(child, childRelativePath, files);
             }
         } while (entries.length > 0);
     }
 
     try {
         for (const item of items) {
-            const entry = item.webkitGetAsEntry?.();
-            if (!entry) continue;
-            await visitEntry(entry, entry.isDirectory ? '' : entry.name);
-        }
-
-        if (files.length === 0) {
-            for (const file of Array.from(dataTransfer.files || [])) {
-                if (!isSupportedResource(file.name)) continue;
-                file.relativePath = file.webkitRelativePath || file.name;
-                files.push(file);
+            const { entry, file } = item;
+            if (entry?.isDirectory) {
+                const files = [];
+                // 每个拖入的目录都作为独立队列，并保留其顶层目录。
+                await visitEntry(entry, entry.name, files);
+                directoryGroups.push({ name: entry.name, files });
+            } else if (entry?.isFile) {
+                await new Promise((resolve, reject) => entry.file(file => {
+                    addDroppedFile(file, entry.name);
+                    resolve();
+                }, reject));
+            } else if (file) {
+                addDroppedFile(file, file?.name);
             }
         }
 
-        batchFiles = files;
-        updateSelectedFiles();
-        if (files.length === 0) {
+        // 某些运行环境的 FileList 与 DataTransferItemList 内容不完全相同，
+        // 因此始终合并两者，避免多文件拖放时只保留第一个文件。
+        for (const file of Array.from(dataTransfer.files || [])) {
+            addDroppedFile(file, file.webkitRelativePath || file.name);
+        }
+
+        if (directoryGroups.length > 0) {
+            // 目录 Entry 已经包含完整目录结构，文件项目只作为补充。
+            const standaloneFiles = [];
+            for (const file of droppedFiles) {
+                const root = (file.relativePath || file.name).split('/')[0];
+                const group = directoryGroups.find(item => item.name === root);
+                if (group && !group.files.some(item => item.name === file.name
+                    && item.relativePath === file.relativePath)) {
+                    group.files.push(file);
+                } else if (!group) {
+                    standaloneFiles.push(file);
+                }
+            }
+            if (standaloneFiles.length > 0) {
+                directFiles.push(...standaloneFiles);
+            }
+        }
+
+        if (directoryGroups.length === 0 && droppedFiles.length > 0) {
+            // 单独文件统一进入一个队列，不按文件名拆分队列。
+            directFiles.push(...droppedFiles);
+            rebuildBatchFiles();
+            updateSelectedFiles();
+        } else if (directoryGroups.length > 0) {
+            directoryGroups.forEach(group => addFolderFiles(group.files, group.name));
+            if (directFiles.length > 0) {
+                rebuildBatchFiles();
+                updateSelectedFiles();
+            }
+        }
+        if (directoryGroups.length === 0 && droppedFiles.length === 0) {
             log('This desktop runtime does not expose dropped paths. Use the file or folder picker instead.');
         }
     } catch (error) {
@@ -210,7 +293,8 @@ async function selectNativeFolder() {
     const rootPath = await Neutralino.os.showFolderDialog('Select a game folder');
     if (!rootPath) return;
     const files = [];
-    async function visit(directory, relative = '') {
+    const rootName = rootPath.split(/[\\/]/).filter(Boolean).pop();
+    async function visit(directory, relative = rootName) {
         const entries = await Neutralino.filesystem.readDirectory(directory);
         for (const entry of entries) {
             const fullPath = `${directory}/${entry.entry}`;
@@ -221,8 +305,7 @@ async function selectNativeFolder() {
     }
     try {
         await visit(rootPath);
-        batchFiles = files;
-        updateSelectedFiles();
+        addFolderFiles(files, rootName, rootPath);
     } catch (error) {
         log(`Unable to read selected folder: ${error.message || error}`);
     }
@@ -233,21 +316,112 @@ function isSupportedResource(name) {
 }
 
 async function loadNativeFiles(paths) {
-    batchFiles = paths.filter(path => isSupportedResource(path)).map(path => ({
+    const files = paths.filter(path => isSupportedResource(path)).map(path => ({
         path,
         name: path.split(/[\\/]/).pop(),
         relativePath: path.split(/[\\/]/).pop()
     }));
+    directFiles.push(...files);
+    rebuildBatchFiles();
     updateSelectedFiles();
+}
+
+function addFolderFiles(files, name, displayName = name) {
+    if (!files.length) return;
+    const folder = { id: `folder-${Date.now()}-${folderQueue.length}`, name, displayName, files };
+    files.forEach(file => { file.folderId = folder.id; });
+    folderQueue.push(folder);
+    rebuildBatchFiles();
+    updateSelectedFiles();
+}
+
+function removeFolder(id) {
+    if (isProcessing) return;
+    folderQueue = folderQueue.filter(folder => folder.id !== id);
+    rebuildBatchFiles();
+    updateSelectedFiles();
+}
+
+function removeDirectFiles() {
+    if (isProcessing) return;
+    directFiles = [];
+    rebuildBatchFiles();
+    updateSelectedFiles();
+}
+
+function clearQueue() {
+    if (isProcessing) return;
+    folderQueue = [];
+    directFiles = [];
+    batchFiles = [];
+    updateSelectedFiles();
+}
+
+function rebuildBatchFiles() {
+    batchFiles = [...directFiles, ...folderQueue.flatMap(folder => folder.files)];
+}
+
+function groupBrowserFolders(files) {
+    const groups = new Map();
+    for (const file of files) {
+        const relativePath = file.relativePath || file.webkitRelativePath || file.name;
+        file.relativePath = relativePath;
+        const name = relativePath.includes('/') ? relativePath.split('/')[0] : 'Selected files';
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(file);
+    }
+    return [...groups].map(([name, groupedFiles]) => ({ name, files: groupedFiles }));
 }
 
 function updateSelectedFiles() {
     ui.fileCount.textContent = `${batchFiles.length} files selected`;
+    renderFolderQueue();
     log(`Selected ${batchFiles.length} valid files.`);
     ui.progressBar.value = 0;
     processedCount = 0;
     failedCount = 0;
     ui.previewGrid.innerHTML = '';
+}
+
+function renderFolderQueue() {
+    if (!ui.folderQueue) return;
+    ui.folderQueue.innerHTML = '';
+    const queues = [...folderQueue];
+    if (directFiles.length > 0) {
+        queues.push({
+            id: 'direct-files',
+            name: window.i18n.t('queue.singleFiles'),
+            displayName: window.i18n.t('queue.singleFiles'),
+            files: directFiles,
+            remove: removeDirectFiles
+        });
+    }
+    for (const folder of queues) {
+        const row = document.createElement('div');
+        row.className = 'folder-queue-item';
+
+        const icon = document.createElement('md-icon');
+        icon.textContent = 'folder';
+        row.appendChild(icon);
+
+        const name = document.createElement('span');
+        name.className = 'folder-name';
+        name.textContent = folder.displayName;
+        name.title = folder.displayName;
+        row.appendChild(name);
+
+        const count = document.createElement('span');
+        count.className = 'folder-count';
+        count.textContent = `${folder.files.length} files`;
+        row.appendChild(count);
+
+        const remove = document.createElement('md-icon-button');
+        remove.title = window.i18n.t('queue.remove');
+        remove.innerHTML = '<md-icon>close</md-icon>';
+        remove.addEventListener('click', () => folder.remove ? folder.remove() : removeFolder(folder.id));
+        row.appendChild(remove);
+        ui.folderQueue.appendChild(row);
+    }
 }
 
 async function detectNativeKey() {
@@ -296,14 +470,37 @@ function updateUIForMode() {
 }
 
 function toggleTheme() {
-    document.body.classList.toggle('dark-theme');
-    const icon = ui.themeToggle.querySelector('md-icon');
-    icon.textContent = document.body.classList.contains('dark-theme') ? 'light_mode' : 'dark_mode';
+    const isDark = !document.body.classList.contains('dark-theme');
+    document.body.classList.toggle('dark-theme', isDark);
+    localStorage.setItem('rpg-decrypter-theme', isDark ? 'dark' : 'light');
+    updateThemeControl();
+}
+
+function initializeTheme() {
+    const savedTheme = localStorage.getItem('rpg-decrypter-theme');
+    const followsSystem = !savedTheme;
+    const systemTheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+    document.body.classList.toggle('dark-theme', savedTheme === 'dark' || (followsSystem && systemTheme?.matches));
+    if (followsSystem && systemTheme) {
+        systemTheme.addEventListener('change', event => {
+            document.body.classList.toggle('dark-theme', event.matches);
+            updateThemeControl();
+        });
+    }
+    updateThemeControl();
+}
+
+function updateThemeControl() {
+    const isDark = document.body.classList.contains('dark-theme');
+    ui.themeToggle.querySelector('md-icon').textContent = isDark ? 'brightness_2' : 'brightness_7';
+    ui.themeLabel.textContent = window.i18n.t(isDark ? 'theme.switchLight' : 'theme.switchDark');
 }
 
 function toggleLang() {
     const newLang = window.i18n.currentLang() === 'en' ? 'zh' : 'en';
     window.i18n.setLanguage(newLang);
+    updateThemeControl();
+    renderFolderQueue();
 }
 
 function handleFileSelect(e) {
@@ -314,17 +511,22 @@ function handleFileSelect(e) {
         files = Array.from(e.target.files);
     }
 
-    batchFiles = files.filter(f => {
+    files = files.filter(f => {
         const ext = f.name.split('.').pop().toLowerCase();
         return ['rpgmvp', 'rpgmvm', 'rpgmvo', 'png_', 'ogg_', 'm4a_', 'png', 'ogg', 'm4a'].includes(ext);
     });
 
-    ui.fileCount.textContent = `${batchFiles.length} files selected`; // i18n todo: dynamic count
-    log(`Selected ${batchFiles.length} valid files.`);
-
-    ui.progressBar.value = 0;
-    processedCount = 0;
-    ui.previewGrid.innerHTML = '';
+    if (e.target === ui.folderInput) {
+        groupBrowserFolders(files).forEach(group => addFolderFiles(group.files, group.name));
+    } else {
+        files.forEach(file => {
+            file.relativePath = file.webkitRelativePath || file.name;
+        });
+        directFiles.push(...files);
+        rebuildBatchFiles();
+        updateSelectedFiles();
+    }
+    if (e.target?.value) e.target.value = '';
 }
 
 function log(msg) {
@@ -361,7 +563,7 @@ async function startBatch() {
 
     if (window.Neutralino) {
         try {
-            batchFiles = await Promise.all(batchFiles.map(async file => {
+            processingFiles = await Promise.all(batchFiles.map(async file => {
                 if (file instanceof File) return file;
                 return {
                     ...file,
@@ -372,6 +574,8 @@ async function startBatch() {
             log(`Unable to read selected files: ${error.message || error}`);
             return;
         }
+    } else {
+        processingFiles = [...batchFiles];
     }
 
     const key = ui.decryptCode.value;
@@ -381,7 +585,7 @@ async function startBatch() {
         return;
     }
 
-    // Get Output Mode
+    // 获取输出模式
     const outputRadios = document.getElementsByName('outputMode');
     for (const r of outputRadios) {
         if (r.checked) outputMode = r.value;
@@ -405,7 +609,7 @@ async function startBatch() {
 
     isProcessing = true;
     processedCount = 0;
-    totalCount = batchFiles.length;
+    totalCount = processingFiles.length;
     ui.startBtn.disabled = true;
     ui.statusText.textContent = window.i18n.t('status.processing');
 
@@ -417,6 +621,7 @@ async function startBatch() {
             try {
                 outputHandle = await Neutralino.os.showFolderDialog('Select output folder');
                 if (!outputHandle) throw new Error('cancelled');
+                outputHandle = normalizeNativeBasePath(outputHandle);
             } catch (e) {
                 log(window.i18n.t('msg.cancelled'));
                 isProcessing = false;
@@ -433,7 +638,7 @@ async function startBatch() {
                 return;
             }
         } else {
-            // Fallback to ZIP if API not supported
+            // 当前环境不支持目录写入 API 时回退到 ZIP
             log("File System Access API not supported. Falling back to ZIP.");
             outputMode = 'zip';
         }
@@ -471,8 +676,8 @@ async function startBatch() {
 var currentRunConfig = {};
 
 function processQueue() {
-    while (idleWorkers.length > 0 && batchFiles.length > 0) {
-        const file = batchFiles.shift();
+    while (idleWorkers.length > 0 && processingFiles.length > 0) {
+        const file = processingFiles.shift();
         const worker = idleWorkers.pop();
 
         worker.postMessage({
@@ -485,7 +690,7 @@ function processQueue() {
         });
     }
 
-    if (batchFiles.length === 0 && idleWorkers.length === workers.length) {
+    if (processingFiles.length === 0 && idleWorkers.length === workers.length) {
         finishBatch();
     }
 }
@@ -558,7 +763,7 @@ async function saveFileToDisk(blob, relativePath, fileName) {
         }
         let current = outputHandle;
         for (let i = 0; i < pathParts.length - 1; i++) {
-            // Skip empty parts if any
+            // 忽略空路径片段
             if (!pathParts[i]) continue;
             current = await current.getDirectoryHandle(pathParts[i], { create: true });
         }
@@ -568,13 +773,21 @@ async function saveFileToDisk(blob, relativePath, fileName) {
         await writable.close();
 }
 
+function normalizeNativeBasePath(path) {
+    // Neutralino 可能会将 Windows 驱动器根目录返回为 `E:`。
+    // 如果缺少分隔符，拼接子路径会得到 `E:Child`，它表示 E 盘当前目录下的相对路径，
+    // 而不是 `E:\Child`。
+    if (/^[A-Za-z]:$/.test(path)) return `${path}\\`;
+    return path;
+}
+
 function addPreview(blob, name, relativePath) {
-    // Determine directory
+    // 确定文件所在目录
         const pathParts = relativePath.split(/[\\/]/);
-    pathParts.pop(); // remove filename
+    pathParts.pop(); // 移除文件名
     const dirName = pathParts.length > 0 ? pathParts.join('/') : 'Root';
 
-    // Find or create directory section
+    // 查找或创建目录分组
     let dirSection = document.getElementById(`dir-${dirName}`);
     if (!dirSection) {
         dirSection = document.createElement('div');
@@ -611,7 +824,7 @@ function addPreview(blob, name, relativePath) {
     card.appendChild(img);
     card.appendChild(info);
 
-    // Lightbox event
+    // 图片预览灯箱事件
     card.addEventListener('click', () => {
         ui.lightboxImg.src = url;
         ui.lightbox.classList.remove('hidden');

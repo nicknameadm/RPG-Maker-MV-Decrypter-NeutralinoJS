@@ -67,5 +67,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          name: RPG-Maker-MV-Decrypter-NeutralinoJS v1.2.0
+          body: |
+            本次更新优化了桌面布局，并加入可持续维护的多来源文件队列。现在可以连续添加多个目录和多个单文件来源，查看各队列项目及文件数量，也可以单独移除项目或清空队列。修复了多目录和多文件拖放时后续项目丢失的问题，并保留目录结构。
+
+            开始处理后，待处理项目仍保留在队列中。明暗主题首次启动时跟随系统，手动选择会保存在本机；界面也会根据屏幕宽度调整排列。
+
+            Windows、Linux 和 macOS 的独立运行程序将在构建完成后作为附件提供。
           files: ${{ matrix.asset }}
