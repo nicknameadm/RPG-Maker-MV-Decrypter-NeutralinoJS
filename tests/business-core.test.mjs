@@ -36,6 +36,7 @@ import { completeBatch } from '../src/workers/batch-completion.ts';
 import { createBatchModeController } from '../src/ui/batch-mode.ts';
 import { detectKey } from '../src/ui/key-detection.ts';
 import { collectBrowserSelection } from '../src/input/browser-selection.ts';
+import { writeNativeBlob } from '../src/platform/native-file-system.ts';
 
 test('native input adapter preserves multiple selections and nested folder paths', async () => {
     const dirs = {
@@ -124,8 +125,7 @@ test('batch mode controller resolves active tabs and toggles mode-specific contr
         return { values, classList: { add: value => values.add(value), remove: value => values.delete(value) } };
     };
     const tab = () => {
-        const item = { active: false, hasAttribute: name => name === 'active' && item.active };
-        return item;
+        return { active: false };
     };
     const decryptTab = tab(), encryptTab = tab(), restoreTab = tab();
     const decryptCode = classes(), helpKey = classes(), encryptOptions = classes();
@@ -143,6 +143,20 @@ test('batch mode controller resolves active tabs and toggles mode-specific contr
     assert.equal(decryptCode.values.has('hidden'), true);
     assert.equal(helpKey.values.has('hidden'), true);
     assert.equal(encryptOptions.values.has('hidden'), true);
+});
+
+test('batch mode reads the synchronous active property before reflected tab attributes update', () => {
+    const classes = () => ({ classList: { add() {}, remove() {} } });
+    const controller = createBatchModeController({
+        decryptTab: { active: false },
+        encryptTab: { active: true },
+        restoreTab: { active: false },
+        decryptCode: classes(),
+        helpKey: classes(),
+        encryptOptions: classes()
+    });
+
+    assert.equal(controller.selected(), 'encrypt');
 });
 
 test('key detection routes found and missing keys through injected callbacks', () => {
@@ -548,6 +562,21 @@ test('native streaming ZIP writes chunks and publishes only after finish', async
     assert.equal(events.at(-1), 'move:result.zip.incomplete:result.zip');
 });
 
+test('native file output writes in bounded 1 MiB chunks', async () => {
+    const writes = [];
+    const fileSystem = {
+        async writeBinaryFile(path, buffer) { writes.push(['write', path, buffer.byteLength]); },
+        async appendBinaryFile(path, buffer) { writes.push(['append', path, buffer.byteLength]); }
+    };
+    await writeNativeBlob('resource.bin', new Blob([new Uint8Array(2 * 1024 * 1024 + 17)]), fileSystem);
+
+    assert.deepEqual(writes, [
+        ['write', 'resource.bin', 1024 * 1024],
+        ['append', 'resource.bin', 1024 * 1024],
+        ['append', 'resource.bin', 17]
+    ]);
+});
+
 test('streaming ZIP aborts the sink after a write failure', async () => {
     let aborted = 0;
     const zip = createStreamingZipBatch({
@@ -888,6 +917,21 @@ test('Decrypter restores a standard PNG header before encrypted payload data', (
 
     assert.deepEqual(restored.slice(0, 16), Decrypter.getNormalPNGHeader(16));
     assert.deepEqual(restored.slice(16), input.slice(32));
+});
+
+test('Decrypter encrypts and decrypts a plain PNG through the Blob pipeline', async () => {
+    const key = '0123456789abcdef';
+    const png = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01
+    ]);
+    const plaintext = new File([png], 'Window_Original_simple_name.png');
+    const encrypted = await new Decrypter(key).processBlob(plaintext, 'encrypt');
+    const restored = await new Decrypter(key).processBlob(new File([encrypted], 'Window_Original_simple_name.rpgmvp'), 'decrypt');
+
+    assert.equal(new Uint8Array(await encrypted.slice(0, 16).arrayBuffer()).byteLength, 16);
+    assert.deepEqual(new Uint8Array(await restored.arrayBuffer()), png);
 });
 
 test('解密器仅读取 Blob 输入中需要异或的固定长度头部', async () => {

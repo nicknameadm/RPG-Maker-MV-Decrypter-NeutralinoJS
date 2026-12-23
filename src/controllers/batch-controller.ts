@@ -146,9 +146,9 @@ function initBatch() {
         refresh: updateSelectedFiles
     });
     modeController = createBatchModeController({
-        decryptTab: requiredElement('tab-decrypt', HTMLElement),
-        encryptTab: requiredElement('tab-encrypt', HTMLElement),
-        restoreTab: requiredElement('tab-restore', HTMLElement),
+        decryptTab: requiredElement('tab-decrypt', HTMLElement) as HTMLElement & { active: boolean },
+        encryptTab: requiredElement('tab-encrypt', HTMLElement) as HTMLElement & { active: boolean },
+        restoreTab: requiredElement('tab-restore', HTMLElement) as HTMLElement & { active: boolean },
         decryptCode: ui.decryptCode,
         helpKey: ui.helpKey,
         encryptOptions: ui.encryptOptions

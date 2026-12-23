@@ -1,9 +1,9 @@
 export type BatchMode = 'decrypt' | 'encrypt' | 'restore';
 
 export interface BatchModeElements {
-    decryptTab: { hasAttribute(name: string): boolean };
-    encryptTab: { hasAttribute(name: string): boolean };
-    restoreTab: { hasAttribute(name: string): boolean };
+    decryptTab: { active: boolean };
+    encryptTab: { active: boolean };
+    restoreTab: { active: boolean };
     decryptCode: { classList: Pick<DOMTokenList, 'add' | 'remove'> };
     helpKey: { classList: Pick<DOMTokenList, 'add' | 'remove'> };
     encryptOptions: { classList: Pick<DOMTokenList, 'add' | 'remove'> };
@@ -25,9 +25,11 @@ export function createBatchModeController(elements: BatchModeElements) {
     }
 
     function selected(): BatchMode {
-        if (elements.decryptTab.hasAttribute('active')) return 'decrypt';
-        if (elements.encryptTab.hasAttribute('active')) return 'encrypt';
-        if (elements.restoreTab.hasAttribute('active')) return 'restore';
+        // Material tabs update the active property before its reflected HTML
+        // attribute. Read the property during the synchronous change event.
+        if (elements.decryptTab.active) return 'decrypt';
+        if (elements.encryptTab.active) return 'encrypt';
+        if (elements.restoreTab.active) return 'restore';
         return 'decrypt';
     }
 
