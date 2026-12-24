@@ -10,6 +10,16 @@
 
 本项目用于处理 RPG Maker MV/MZ 游戏资源，可解密、加密和恢复资源文件。桌面版使用 NeutralinoJS 打包，用户运行已构建程序无需安装 Node.js，也无需联网下载运行时。
 
+## 界面截图
+
+### 解密主界面
+
+![解密主界面](docs/screenshots/decrypt-panel.png)
+
+### 多来源文件队列
+
+![多来源文件队列](docs/screenshots/file-queue.png)
+
 ## 功能
 
 - **批量处理：** 使用 Web Workers 并行处理文件及目录结构。

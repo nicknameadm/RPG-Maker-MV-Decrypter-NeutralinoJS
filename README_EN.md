@@ -10,6 +10,16 @@ This is a community continuation based on [linfen0/RPG-Maker-MV-Decrypter-Remast
 
 The application decrypts, encrypts, and restores resource files from RPG Maker MV/MZ games. Its desktop edition is packaged with NeutralinoJS. End users can run a built release without Node.js or downloading a runtime over the network.
 
+## Screenshots
+
+### Decryption workspace
+
+![Decryption workspace](docs/screenshots/decrypt-panel.png)
+
+### Multi-source file queue
+
+![Multi-source file queue](docs/screenshots/file-queue.png)
+
 ## Features
 
 - **Batch processing:** Web Workers process files while preserving directory structure.
