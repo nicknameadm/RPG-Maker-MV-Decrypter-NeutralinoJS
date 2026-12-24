@@ -48,6 +48,8 @@ dist/RPG-Maker-MV-Decrypter-NeutralinoJS/RPG-Maker-MV-Decrypter-NeutralinoJS-win
 
 For browser development, run `npm run dev` and open `http://127.0.0.1:5173`. To upgrade npm dependencies, run `npm update`, review the changes, and commit `package-lock.json`; updates are included in releases only after rebuilding.
 
+On Windows you can also use the thin launchers in the repository root: `安装依赖.bat` → `scripts/install.ps1` (`npm ci` + runtime check), `构建.bat` → `scripts/build.ps1` (dependency precheck + standalone desktop build + artifact check), and `清理.bat` → `scripts/cleanup.ps1` (removes regenerable files such as `node_modules`, `app/`, and `dist/`, while keeping the `bin/` runtimes).
+
 ## Credits and license
 
 - Thanks to [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) for its upstream enhanced version.

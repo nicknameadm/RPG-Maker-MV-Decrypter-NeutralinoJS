@@ -37,7 +37,7 @@ function run(command, args, timeout = 120_000) {
     });
 }
 
-await run('npm', ['run', 'build:web']);
+await run('npm', ['run', 'build:app']);
 
 const sourceRuntimeDirectory = path.resolve(root, '..', 'bin');
 for (const name of [

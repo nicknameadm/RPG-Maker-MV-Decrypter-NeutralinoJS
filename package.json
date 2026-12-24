@@ -39,15 +39,13 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "start": "vite --host 127.0.0.1",
     "build": "node tools/build.mjs",
-    "build:web": "vite build",
+    "build:app": "vite build",
     "build:release": "neu build --embed-resources --config-file neutralino.config.json",
     "desktop": "node tools/desktop.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:watch": "node --experimental-strip-types --test --watch tests/*.test.mjs",
-    "preview": "vite preview --host 127.0.0.1"
+    "test:watch": "node --experimental-strip-types --test --watch tests/*.test.mjs"
   },
   "devDependencies": {
     "@neutralinojs/lib": "^6.11.0",

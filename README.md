@@ -48,6 +48,8 @@ dist/RPG-Maker-MV-Decrypter-NeutralinoJS/RPG-Maker-MV-Decrypter-NeutralinoJS-win
 
 开发网页模式可运行 `npm run dev`，然后打开 `http://127.0.0.1:5173`。升级 npm 依赖时运行 `npm update`，审阅并提交 `package-lock.json`；升级只会影响之后重新构建的发行包。
 
+Windows 下也可直接使用根目录的薄启动器：`安装依赖.bat` → `scripts/install.ps1`（`npm ci` + 运行时检查）、`构建.bat` → `scripts/build.ps1`（依赖预检 + 单文件桌面构建 + 产物校验）、`清理.bat` → `scripts/cleanup.ps1`（删除 `node_modules`、`app`、`dist` 等可再生文件，保留 `bin/` 运行时）。
+
 ## 致谢与许可
 
 - 感谢 [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) 的上游增强版工作。
