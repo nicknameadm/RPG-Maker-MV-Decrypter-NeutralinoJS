@@ -4,6 +4,15 @@
 
 ---
 
+> [!IMPORTANT]
+> **This project is no longer maintained.**
+>
+> Due to performance bottlenecks in NeutralinoJS, this project can no longer meet the performance and memory requirements of processing large resource batches. It is no longer maintained, and no further feature updates or bug fixes will be provided.
+>
+> Development has moved to a new repository, rewritten with **Tauri 2 + Rust + React + TypeScript**: **[RPG Maker Asset Studio](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**.
+>
+> The new project is maintained by the same author and continues to provide RPG Maker MV / MZ resource decryption, encryption, and restoration, with improvements to processing performance, memory usage, and queue scheduling. New users should use the new project instead.
+
 ## Introduction
 
 This is a community continuation based on [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster). We appreciate and respect the upstream maintainers and contributors. This project retains the upstream enhanced decrypter as its foundation and focuses on desktop packaging, build tooling, and desktop usability. The upstream project is itself derived from [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter); the original author and contributors remain credited for the underlying work.

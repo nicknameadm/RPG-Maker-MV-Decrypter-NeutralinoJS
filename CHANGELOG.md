@@ -1,5 +1,7 @@
 # 更新日志
 
+> 本项目已停止维护，后续开发见 [RPG Maker 资源工坊（RPG Maker Asset Studio）](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)。
+
 ## v1.4.5
 
 - 原生桌面端普通文件输出改为最多 1 MiB 的写入块，降低 Neutralino IPC 传输时的瞬时内存占用。

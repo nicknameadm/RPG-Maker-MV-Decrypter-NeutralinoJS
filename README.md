@@ -4,6 +4,15 @@
 
 ---
 
+> [!IMPORTANT]
+> **本项目已停止维护。**
+>
+> 由于 NeutralinoJS 存在性能瓶颈，在批量处理大量资源时难以满足性能与内存占用要求，本项目不再继续维护，也不再提供功能更新或问题修复。
+>
+> 项目已使用 **Tauri 2 + Rust + React + TypeScript** 重写并迁移至新仓库：**[RPG Maker 资源工坊（RPG Maker Asset Studio）](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**。
+>
+> 新项目由同一作者维护，继续提供 RPG Maker MV / MZ 资源解密、加密与恢复功能，并改进处理性能、内存占用与队列调度。建议新用户直接使用新项目。
+
 ## 简介
 
 这是基于 [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) 继续开发的社区衍生项目。我们尊重并感谢上游维护者及贡献者的工作；本项目保留其解密器功能和增强版基础，并在此基础上进行桌面化、构建流程和体验方面的修改。上游项目本身源自 [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter)，相关核心逻辑与原作者贡献仍予以致谢。
