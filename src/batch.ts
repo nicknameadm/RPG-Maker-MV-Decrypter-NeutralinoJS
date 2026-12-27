@@ -1,5 +1,6 @@
 // Vite-owned application entry point.
 import './styles/style.css';
+import './ui/icon.ts';
 import Neutralino from './platform/neutralino.ts';
 import './controllers/batch-controller.ts';
 

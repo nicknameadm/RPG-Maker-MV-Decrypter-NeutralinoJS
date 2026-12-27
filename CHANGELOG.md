@@ -1,6 +1,9 @@
-# 更新日志
+## v1.4.6
 
-> 本项目已停止维护，后续开发见 [RPG Maker 资源工坊（RPG Maker Asset Studio）](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)。
+- 按需导入 `@material/web` 组件，移除整包导入，显著减小 JS 产物体积并消除大于 500 kB 的构建警告。
+- 移除 `material-symbols` 变量字体依赖（约 4 MB 的 woff2），改用内嵌 SVG 图标；同步更新构建/安装脚本的依赖检查，产物不再包含字体文件。
+- 更新 README 维护状态说明：项目处于受限开发状态（仅偶发维护），不再计划深入开发，但并非完全停止维护。
+- 图标取自 Material Symbols（Apache-2.0），已在 README 致谢中补充署名。
 
 ## v1.4.5
 

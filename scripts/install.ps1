@@ -16,8 +16,7 @@ $requiredDeps = @(
     "node_modules\@neutralinojs\lib",
     "node_modules\@material\web",
     "node_modules\fflate",
-    "node_modules\lz-string",
-    "node_modules\material-symbols"
+    "node_modules\lz-string"
 )
 
 $runtimeFiles = @(

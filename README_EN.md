@@ -3,11 +3,11 @@
 [English](README_EN.md) | [简体中文](README_ZH.md)
 
 > [!IMPORTANT]
-> **This project is no longer maintained.**
+> **This project is in limited development (occasional maintenance only).**
 >
-> NeutralinoJS hit a performance wall: it couldn't keep up on speed or memory when processing large batches of assets. No further updates will be made.
+> It is no longer planned for in-depth development: NeutralinoJS couldn't keep up on speed or memory when processing large batches of assets, so new features are not planned, and timely responses to issues and pull requests are not guaranteed. The author may only tinker with small fixes or tweaks every now and then when they have some spare time.
 >
-> The project has been rewritten with **Tauri 2 + Rust + React + TypeScript** and moved to a new repository: **[RPG Maker Asset Studio](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**. Same features, faster and lighter. New users should go straight to the new project.
+> For an actively maintained, more powerful version, the project has been rewritten with **Tauri 2 + Rust + Solid** and moved to a new repository: **[RPG Maker Asset Studio](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**. Faster and lighter. It's recommended to just use the new project.
 
 ## What is this
 
@@ -56,6 +56,6 @@ On Windows you can also double-click the three launchers in the repository root:
 ## Credits and license
 
 - Thanks to [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) and [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter) and their contributors — the core capabilities are all theirs.
-- Thanks to the maintainers of NeutralinoJS, Vite, fflate, lz-string, Material Web, and other dependencies.
+- Thanks to the maintainers of NeutralinoJS, Vite, fflate, lz-string, Material Web, Material Symbols, and other projects (icons are from Material Symbols, Apache-2.0).
 
 This project follows the MIT license in the repository. Upstream content and each dependency remain under their own licenses; retain the applicable copyright and license notices when redistributing.

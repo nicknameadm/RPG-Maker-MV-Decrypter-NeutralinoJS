@@ -3,11 +3,11 @@
 [English](README_EN.md) | [中文](README_ZH.md)
 
 > [!IMPORTANT]
-> **本项目已停止维护。**
+> **本项目处于受限开发状态（仅偶发维护）。**
 >
-> NeutralinoJS 性能不够用：大批量处理资源时速度和内存占用都达不到要求，所以不再更新。
+> 项目不再计划深入开发：NeutralinoJS 处理大批量资源时速度和内存占用都达不到要求，因此不会持续迭代新功能，也不保证及时响应问题和合并 PR；只在作者闲着没事时，可能偶尔折腾一下小修补或小调整。
 >
-> 项目已用 **Tauri 2 + Rust + React + TypeScript** 重写，搬到了新仓库：**[RPG Maker 资源工坊（RPG Maker Asset Studio）](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**。功能和这里一样，但更快、更省内存。新用户请直接用新项目。
+> 如果需要持续活跃维护、性能更好的版本，项目已用 **Tauri 2 + Rust + Solid** 重写并搬到新仓库：**[RPG Maker 资源工坊（RPG Maker Asset Studio）](https://github.com/nicknameadm/RPG-Maker-Asset-Studio)**。功能更强大、更快、更省内存。建议直接用新项目。
 
 ## 这是什么
 
@@ -56,6 +56,6 @@ Windows 下也可以直接双击根目录的三个 bat：`安装依赖.bat`（�
 ## 致谢与许可
 
 - 感谢 [linfen0/RPG-Maker-MV-Decrypter-Remaster](https://github.com/linfen0/RPG-Maker-MV-Decrypter-Remaster) 和 [Petschko/RPG-Maker-MV-Decrypter](https://github.com/Petschko/RPG-Maker-MV-Decrypter) 的原作者及贡献者，核心能力都来自他们。
-- 感谢 NeutralinoJS、Vite、fflate、lz-string、Material Web 等依赖项目的维护者。
+- 感谢 NeutralinoJS、Vite、fflate、lz-string、Material Web、Material Symbols 等项目的维护者（图标取自 Material Symbols，Apache-2.0 许可）。
 
 本项目遵循仓库中的 MIT 许可；上游内容和各依赖仍遵循各自原有的许可，再分发时请保留相应的版权和许可声明。
