@@ -21,18 +21,6 @@ jobs:
             runner: windows-latest
             binary: RPG-Maker-MV-Decrypter-NeutralinoJS-win_x64.exe
             asset: RPG-Maker-MV-Decrypter-NeutralinoJS-windows-x64.exe
-          - target: linux-x64
-            runner: ubuntu-latest
-            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-linux_x64
-            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-linux-x64
-          - target: macos-x64
-            runner: macos-15-intel
-            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_x64
-            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-x64
-          - target: macos-arm64
-            runner: macos-latest
-            binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_arm64
-            asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-arm64
 
     steps:
       - name: Check out source
