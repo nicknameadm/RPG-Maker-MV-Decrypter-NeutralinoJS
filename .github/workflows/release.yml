@@ -26,7 +26,7 @@ jobs:
             binary: RPG-Maker-MV-Decrypter-NeutralinoJS-linux_x64
             asset: RPG-Maker-MV-Decrypter-NeutralinoJS-linux-x64
           - target: macos-x64
-            runner: macos-13
+            runner: macos-15-intel
             binary: RPG-Maker-MV-Decrypter-NeutralinoJS-mac_x64
             asset: RPG-Maker-MV-Decrypter-NeutralinoJS-macos-x64
           - target: macos-arm64
