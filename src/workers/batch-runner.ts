@@ -9,6 +9,8 @@ export interface BatchWorker {
   onmessage: ((event: MessageEvent<BatchWorkerOutput> & { target: BatchWorker }) => void) | null;
 }
 
+type WorkerFailure = Pick<ErrorEvent, 'message'>;
+
 export interface BatchRunnerOptions<TFile extends WorkerTaskFile> {
   files: TFile[];
   config: WorkerTaskConfig;
@@ -16,7 +18,7 @@ export interface BatchRunnerOptions<TFile extends WorkerTaskFile> {
   createWorker: () => BatchWorker;
   prepareFile?: (file: TFile) => Promise<{ file: TFile; transfer?: Transferable[] }>;
   onResult: (output: BatchWorkerOutput) => Promise<void> | void;
-  onWorkerError: (error: ErrorEvent) => void;
+  onWorkerError: (error: WorkerFailure) => void;
   onFinished: () => void;
 }
 
@@ -47,11 +49,9 @@ export class BatchRunner<TFile extends WorkerTaskFile> {
         this.workers.push(worker);
         this.idleWorkers.push(worker);
       } catch (error) {
-        this.options.onWorkerError(
-          new ErrorEvent('error', {
-            message: error instanceof Error ? error.message : String(error),
-          })
-        );
+        this.options.onWorkerError({
+          message: error instanceof Error ? error.message : String(error),
+        });
       }
     }
     if (this.workers.length === 0) return false;
@@ -72,11 +72,9 @@ export class BatchRunner<TFile extends WorkerTaskFile> {
     try {
       await this.options.onResult(event.data);
     } catch (error) {
-      this.options.onWorkerError(
-        new ErrorEvent('error', {
-          message: error instanceof Error ? error.message : String(error),
-        })
-      );
+      this.options.onWorkerError({
+        message: error instanceof Error ? error.message : String(error),
+      });
     } finally {
       this.inFlight.delete(event.target);
       if (this.workers.includes(event.target)) this.idleWorkers.push(event.target);
@@ -116,11 +114,9 @@ export class BatchRunner<TFile extends WorkerTaskFile> {
         error: message,
       });
     } catch (error) {
-      this.options.onWorkerError(
-        new ErrorEvent('error', {
-          message: error instanceof Error ? error.message : String(error),
-        })
-      );
+      this.options.onWorkerError({
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 

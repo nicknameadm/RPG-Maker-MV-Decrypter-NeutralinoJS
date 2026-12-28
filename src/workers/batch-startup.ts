@@ -9,7 +9,7 @@ export interface BatchStartupOptions<TFile extends WorkerTaskFile> {
   createWorker: () => BatchWorker;
   prepareFile?: (file: TFile) => Promise<{ file: TFile; transfer?: Transferable[] }>;
   onResult: (output: BatchWorkerOutput) => Promise<void> | void;
-  onWorkerError: (error: ErrorEvent) => void;
+  onWorkerError: (error: Pick<ErrorEvent, 'message'>) => void;
   onFinished: () => void;
 }
 

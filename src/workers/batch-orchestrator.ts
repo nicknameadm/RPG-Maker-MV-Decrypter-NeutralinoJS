@@ -17,7 +17,7 @@ export interface BatchOrchestrationOptions<TFile extends WorkerTaskFile> {
   createWorker(): Worker;
   prepareFile?: (file: TFile) => Promise<{ file: TFile; transfer?: Transferable[] }>;
   onResult(data: BatchWorkerOutput): void | Promise<void>;
-  onWorkerError(error: ErrorEvent): void;
+  onWorkerError(error: Pick<ErrorEvent, 'message'>): void;
   onFinished(): void;
   onTargetReady?(target: Exclude<OutputTargetResult, { status: 'cancelled' }>): void;
 }
