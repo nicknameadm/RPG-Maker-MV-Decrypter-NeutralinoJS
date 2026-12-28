@@ -1,6 +1,6 @@
 {
   "name": "rpg-maker-mv-decrypter-neutralinojs",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "type": "module",
   "description": "You can decrypt RPG-Maker-MV Resource Files (.rpgmvp, .rpgmvm or .rpgmvo) with this project",
   "keywords": [
@@ -38,17 +38,21 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "node tools/build.mjs",
+    "build": "npm run format:check && npm test && node tools/build.mjs",
     "build:app": "vite build",
     "build:release": "neu build --embed-resources --config-file neutralino.config.json",
     "desktop": "node tools/desktop.mjs",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:watch": "node --experimental-strip-types --test --watch tests/*.test.mjs"
   },
   "devDependencies": {
     "@neutralinojs/lib": "^6.11.0",
     "@neutralinojs/neu": "^11.8.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

@@ -47,7 +47,7 @@ npm run desktop
 ```
 
 - NeutralinoJS 运行时直接用仓库 `bin/` 里的，构建时不从网上下载。
-- `npm run build` 生成单文件桌面程序，`npm run desktop` 启动已构建的程序。
+- `npm run build` 先检查格式并运行单元测试，再生成单文件桌面程序；`npm run desktop` 启动已构建的程序。
 - 产物在 `dist/RPG-Maker-MV-Decrypter-NeutralinoJS/RPG-Maker-MV-Decrypter-NeutralinoJS-win_x64.exe`。
 - 想在浏览器里开发，运行 `npm run dev`，打开 `http://127.0.0.1:5173`。
 - 升级依赖用 `npm update`，检查后提交 `package-lock.json`；升级只影响之后重新构建的包。

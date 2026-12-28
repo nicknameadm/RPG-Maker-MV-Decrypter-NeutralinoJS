@@ -47,7 +47,7 @@ npm run desktop
 ```
 
 - NeutralinoJS runtimes come from the repository's `bin/` directory; nothing is downloaded from the network at build time.
-- `npm run build` produces the single-file desktop app, and `npm run desktop` launches the built app.
+- `npm run build` checks formatting and runs unit tests before packaging the single-file desktop app. `npm run desktop` launches the built app.
 - The output is written to `dist/RPG-Maker-MV-Decrypter-NeutralinoJS/RPG-Maker-MV-Decrypter-NeutralinoJS-win_x64.exe`.
 - For browser development, run `npm run dev` and open `http://127.0.0.1:5173`.
 - To upgrade dependencies, run `npm update`, review the changes, and commit `package-lock.json`; upgrades only affect future builds.

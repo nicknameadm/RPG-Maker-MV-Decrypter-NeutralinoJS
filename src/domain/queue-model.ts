@@ -6,58 +6,60 @@
  * Neutralino file descriptors continue through the existing pipeline intact.
  */
 export interface NativeQueueFile {
-    path: string;
-    name: string;
-    relativePath: string;
-    buffer?: ArrayBuffer;
+  path: string;
+  name: string;
+  relativePath: string;
+  buffer?: ArrayBuffer;
 }
 
 export type QueueFile = (File | NativeQueueFile) & { folderId?: string };
 
 export interface QueueFolder {
-    id: string;
-    name: string;
-    displayName: string;
-    files: QueueFile[];
+  id: string;
+  name: string;
+  displayName: string;
+  files: QueueFile[];
 }
 
 export class QueueModel {
-    folderQueue: QueueFolder[] = [];
-    directFiles: QueueFile[] = [];
+  folderQueue: QueueFolder[] = [];
+  directFiles: QueueFile[] = [];
 
-    get batchFiles(): QueueFile[] {
-        return [...this.directFiles, ...this.folderQueue.flatMap(folder => folder.files)];
-    }
+  get batchFiles(): QueueFile[] {
+    return [...this.directFiles, ...this.folderQueue.flatMap((folder) => folder.files)];
+  }
 
-    addDirectFiles(files: QueueFile[]): void {
-        this.directFiles.push(...files);
-    }
+  addDirectFiles(files: QueueFile[]): void {
+    this.directFiles.push(...files);
+  }
 
-    addFolder(files: QueueFile[], name: string, displayName = name): QueueFolder | null {
-        if (!files.length) return null;
-        const folder: QueueFolder = {
-            id: `folder-${Date.now()}-${this.folderQueue.length}`,
-            name,
-            displayName,
-            files
-        };
-        files.forEach(file => { file.folderId = folder.id; });
-        this.folderQueue.push(folder);
-        return folder;
-    }
+  addFolder(files: QueueFile[], name: string, displayName = name): QueueFolder | null {
+    if (!files.length) return null;
+    const folder: QueueFolder = {
+      id: `folder-${Date.now()}-${this.folderQueue.length}`,
+      name,
+      displayName,
+      files,
+    };
+    files.forEach((file) => {
+      file.folderId = folder.id;
+    });
+    this.folderQueue.push(folder);
+    return folder;
+  }
 
-    removeFolder(id: string): void {
-        this.folderQueue = this.folderQueue.filter(folder => folder.id !== id);
-    }
+  removeFolder(id: string): void {
+    this.folderQueue = this.folderQueue.filter((folder) => folder.id !== id);
+  }
 
-    clearDirectFiles(): void {
-        this.directFiles = [];
-    }
+  clearDirectFiles(): void {
+    this.directFiles = [];
+  }
 
-    clear(): void {
-        this.folderQueue = [];
-        this.directFiles = [];
-    }
+  clear(): void {
+    this.folderQueue = [];
+    this.directFiles = [];
+  }
 }
 
 export const queue = new QueueModel();

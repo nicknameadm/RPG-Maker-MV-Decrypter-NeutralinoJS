@@ -3,40 +3,40 @@ import type { BatchOutputMode } from '../domain/batch-config.ts';
 import { getZipEntryPath } from './output-path.ts';
 
 export interface WorkerResultHandlers {
-    outputMode: BatchOutputMode;
-    hasOutputDirectory: boolean;
-    writeFile: (blob: Blob, relativePath: string, fileName: string) => Promise<void>;
-    addZipFile: (path: string, blob: Blob) => Promise<void> | void;
+  outputMode: BatchOutputMode;
+  hasOutputDirectory: boolean;
+  writeFile: (blob: Blob, relativePath: string, fileName: string) => Promise<void>;
+  addZipFile: (path: string, blob: Blob) => Promise<void> | void;
 }
 
 export interface WorkerResultSummary {
-    processed: number;
-    failed: number;
-    error?: string;
+  processed: number;
+  failed: number;
+  error?: string;
 }
 
 /** Route one worker response to its selected output and report counter/log effects. */
 export async function handleWorkerResult(
-    data: BatchWorkerOutput,
-    handlers: WorkerResultHandlers
+  data: BatchWorkerOutput,
+  handlers: WorkerResultHandlers
 ): Promise<WorkerResultSummary> {
-    if (data.status === 'error') {
-        return { processed: 1, failed: 1, error: `Error: ${data.fileName} - ${data.error}` };
-    }
+  if (data.status === 'error') {
+    return { processed: 1, failed: 1, error: `Error: ${data.fileName} - ${data.error}` };
+  }
 
-    try {
-        if (handlers.outputMode === 'folder' && handlers.hasOutputDirectory) {
-            await handlers.writeFile(data.blob, data.relativePath, data.fileName);
-        } else if (handlers.outputMode === 'zip') {
-            await handlers.addZipFile(getZipEntryPath(data.relativePath, data.fileName), data.blob);
-        }
-    } catch (error) {
-        return {
-            processed: 1,
-            failed: 1,
-            error: `Save failed (${data.fileName}): ${error instanceof Error ? error.message : String(error)}`
-        };
+  try {
+    if (handlers.outputMode === 'folder' && handlers.hasOutputDirectory) {
+      await handlers.writeFile(data.blob, data.relativePath, data.fileName);
+    } else if (handlers.outputMode === 'zip') {
+      await handlers.addZipFile(getZipEntryPath(data.relativePath, data.fileName), data.blob);
     }
+  } catch (error) {
+    return {
+      processed: 1,
+      failed: 1,
+      error: `Save failed (${data.fileName}): ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
 
-    return { processed: 1, failed: 0 };
+  return { processed: 1, failed: 0 };
 }

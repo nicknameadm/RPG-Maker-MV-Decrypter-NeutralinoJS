@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "org.petschko.rpgmakermvdecrypter",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "defaultMode": "window",
   "port": 0,
   "documentRoot": "/app/",
@@ -11,7 +11,7 @@
   "storageLocation": "system",
   "tokenSecurity": "none",
   "logging": { "enabled": false, "writeToLogFile": false },
-  "nativeAllowList": ["app.exit", "filesystem.*", "os.*"],
+  "nativeAllowList": ["app.exit", "filesystem.*", "os.*", "window.show"],
   "modes": {
     "window": {
       "title": "RPG-Maker-MV-Decrypter-NeutralinoJS",
@@ -26,7 +26,7 @@
       "enableInspector": false,
       "borderless": false,
       "maximize": false,
-      "hidden": false,
+      "hidden": true,
       "resizable": true,
       "exitProcessOnClose": true,
       "openInspectorOnStartup": false,

@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+app/
+resources/
+public/vendor/
+
+# Neutralino.js
+bin/
+
+# Lock files & logs
+package-lock.json
+*.log
+
+# Docs
+CHANGELOG.md

@@ -1,5 +1,6 @@
 import brightness2 from '../assets/icons/brightness_2.svg?raw';
 import brightness7 from '../assets/icons/brightness_7.svg?raw';
+import desktopWindows from '../assets/icons/desktop_windows.svg?raw';
 import close from '../assets/icons/close.svg?raw';
 import createNewFolder from '../assets/icons/create_new_folder.svg?raw';
 import expandMore from '../assets/icons/expand_more.svg?raw';
@@ -19,21 +20,22 @@ import settings from '../assets/icons/settings.svg?raw';
  * the app are kept so we do not ship the multi-megabyte variable font.
  */
 const ICONS: Record<string, string> = {
-    brightness_2: brightness2,
-    brightness_7: brightness7,
-    close,
-    create_new_folder: createNewFolder,
-    expand_more: expandMore,
-    folder,
-    folder_open: folderOpen,
-    help_outline: helpOutline,
-    image_search: imageSearch,
-    language,
-    lock,
-    lock_open: lockOpen,
-    play_arrow: playArrow,
-    search,
-    settings,
+  brightness_2: brightness2,
+  brightness_7: brightness7,
+  desktop_windows: desktopWindows,
+  close,
+  create_new_folder: createNewFolder,
+  expand_more: expandMore,
+  folder,
+  folder_open: folderOpen,
+  help_outline: helpOutline,
+  image_search: imageSearch,
+  language,
+  lock,
+  lock_open: lockOpen,
+  play_arrow: playArrow,
+  search,
+  settings,
 };
 
 /**
@@ -42,35 +44,35 @@ const ICONS: Record<string, string> = {
  * call sites can continue assigning an icon name directly.
  */
 class MdIconElement extends HTMLElement {
-    private iconName = '';
+  private iconName = '';
 
-    override get textContent(): string {
-        return this.iconName;
-    }
+  override get textContent(): string {
+    return this.iconName;
+  }
 
-    override set textContent(value: string) {
-        this.iconName = (value ?? '').trim();
-        this.render();
-    }
+  override set textContent(value: string) {
+    this.iconName = (value ?? '').trim();
+    this.render();
+  }
 
-    connectedCallback(): void {
-        if (!this.iconName) {
-            this.iconName = super.textContent?.trim() ?? '';
-        }
-        this.setAttribute('aria-hidden', 'true');
-        this.render();
+  connectedCallback(): void {
+    if (!this.iconName) {
+      this.iconName = super.textContent?.trim() ?? '';
     }
+    this.setAttribute('aria-hidden', 'true');
+    this.render();
+  }
 
-    private render(): void {
-        const svg = ICONS[this.iconName];
-        if (svg) {
-            super.innerHTML = svg;
-        } else {
-            super.textContent = this.iconName;
-        }
+  private render(): void {
+    const svg = ICONS[this.iconName];
+    if (svg) {
+      super.innerHTML = svg;
+    } else {
+      super.textContent = this.iconName;
     }
+  }
 }
 
 if (typeof customElements !== 'undefined' && !customElements.get('md-icon')) {
-    customElements.define('md-icon', MdIconElement);
+  customElements.define('md-icon', MdIconElement);
 }

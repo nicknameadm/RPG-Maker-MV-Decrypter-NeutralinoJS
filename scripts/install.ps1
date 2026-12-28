@@ -8,55 +8,23 @@
 $env:PSModulePath = "$PSHOME\Modules"
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
-
-$requiredDeps = @(
-    "node_modules\typescript",
-    "node_modules\vite",
-    "node_modules\@neutralinojs\neu",
-    "node_modules\@neutralinojs\lib",
-    "node_modules\@material\web",
-    "node_modules\fflate",
-    "node_modules\lz-string"
-)
-
-$runtimeFiles = @(
-    "neutralino-win_x64.exe",
-    "neutralino-linux_x64",
-    "neutralino-linux_arm64",
-    "neutralino-linux_armhf",
-    "neutralino-mac_x64",
-    "neutralino-mac_arm64",
-    "neutralino-mac_universal"
-)
+. (Join-Path $PSScriptRoot "common.ps1")
 
 function Fail([string]$msg) {
     Write-Host "[ERROR] $msg"
     exit 1
 }
 
-function Get-MissingRuntimeFiles {
-    $missing = @()
-    foreach ($name in $runtimeFiles) {
-        if (-not (Test-Path -LiteralPath (Join-Path "bin" $name) -PathType Leaf)) {
-            $missing += "bin/$name"
-        }
-    }
-    return $missing
-}
-
 # ---------- STEP 1 npm 依赖 ----------
 # 关键路径齐全即视为依赖完整，跳过 npm ci，让本脚本可以当"快速修复入口"反复运行
-$depsMissing = $false
-foreach ($dep in $requiredDeps) {
-    if (-not (Test-Path -LiteralPath $dep)) { $depsMissing = $true; break }
-}
-if ($depsMissing) {
+if (-not (Test-ProjectDependencies)) {
     if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command npm -ErrorAction SilentlyContinue)) {
         Fail "未找到 Node.js 或 npm。请先安装 Node.js 22 或更高版本后重试。"
     }
-    Write-Host "[STEP 1/2] 安装 npm 依赖 (npm ci)..."
-    npm ci
+    Write-Host "[STEP 1/2] 安装 npm 依赖 (npm ci --include=dev)..."
+    npm ci --include=dev
     if ($LASTEXITCODE -ne 0) { Fail "npm ci 失败。请检查网络后重试，或手工运行 npm ci 查看完整错误。" }
+    if (-not (Test-ProjectDependencies)) { Fail "npm ci 完成，但构建所需的依赖或命令仍缺失。请检查 npm 配置。" }
 }
 else {
     Write-Host "[STEP 1/2] npm 依赖完整，跳过 npm ci。"

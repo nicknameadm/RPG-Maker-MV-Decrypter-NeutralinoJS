@@ -10,7 +10,10 @@ function copyNeutralinoIcon() {
     async closeBundle() {
       const assetsDirectory = path.join(root, 'app', 'assets');
       await mkdir(assetsDirectory, { recursive: true });
-      await copyFile(path.join(root, 'src', 'assets', 'favicon.png'), path.join(assetsDirectory, 'favicon.png'));
+      await copyFile(
+        path.join(root, 'src', 'assets', 'favicon.png'),
+        path.join(assetsDirectory, 'favicon.png')
+      );
     },
   };
 }

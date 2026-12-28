@@ -1,224 +1,246 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: #fffbfe;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme='light']),
+        html:not([data-theme='light']) body {
+          background: #1c1b1f;
+        }
+      }
+      html[data-theme='dark'],
+      html[data-theme='dark'] body {
+        background: #1c1b1f;
+      }
+    </style>
+    <script src="/theme-init.js"></script>
+    <title>RPG Maker MV/MZ Decrypter</title>
 
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>RPG Maker MV/MZ Decrypter</title>
+    <!-- Material Symbols -->
 
-	<!-- Material Symbols -->
+    <!-- Styles -->
 
-	<!-- Styles -->
+    <!-- Material Web Components -->
+    <script type="module">
+      import '@material/web/button/filled-button.js';
+      import '@material/web/button/text-button.js';
+      import '@material/web/checkbox/checkbox.js';
+      import '@material/web/dialog/dialog.js';
+      import '@material/web/elevation/elevation.js';
+      import '@material/web/fab/fab.js';
+      import '@material/web/iconbutton/icon-button.js';
+      import '@material/web/progress/linear-progress.js';
+      import '@material/web/radio/radio.js';
+      import '@material/web/tabs/primary-tab.js';
+      import '@material/web/tabs/tabs.js';
+      import '@material/web/textfield/outlined-text-field.js';
+      import { styles as typescaleStyles } from '@material/web/typography/md-typescale-styles.js';
+      document.adoptedStyleSheets.push(typescaleStyles.styleSheet);
+    </script>
+  </head>
 
-	<!-- Material Web Components -->
-	<script type="module">
-		import '@material/web/button/filled-button.js';
-		import '@material/web/button/text-button.js';
-		import '@material/web/checkbox/checkbox.js';
-		import '@material/web/dialog/dialog.js';
-		import '@material/web/elevation/elevation.js';
-		import '@material/web/fab/fab.js';
-		import '@material/web/iconbutton/icon-button.js';
-		import '@material/web/progress/linear-progress.js';
-		import '@material/web/radio/radio.js';
-		import '@material/web/tabs/primary-tab.js';
-		import '@material/web/tabs/tabs.js';
-		import '@material/web/textfield/outlined-text-field.js';
-		import { styles as typescaleStyles } from '@material/web/typography/md-typescale-styles.js';
-		document.adoptedStyleSheets.push(typescaleStyles.styleSheet);
-	</script>
-</head>
+  <body>
+    <div class="app-container">
+      <!-- Top App Bar -->
+      <header class="top-app-bar">
+        <span class="headline-small" data-i18n="app.title">RPG 解包器</span>
+        <div class="spacer"></div>
+        <div class="top-bar-control">
+          <md-icon-button id="langToggle" data-i18n-tooltip="tooltip.lang">
+            <md-icon>language</md-icon>
+          </md-icon-button>
+          <span class="top-bar-control-label" id="langLabel" data-i18n="label.lang">中文</span>
+        </div>
+        <div class="top-bar-control">
+          <md-icon-button id="themeToggle" data-i18n-tooltip="tooltip.theme">
+            <md-icon>brightness_7</md-icon>
+          </md-icon-button>
+          <span class="top-bar-control-label" id="themeLabel">切换暗色</span>
+        </div>
+      </header>
 
-<body>
-	<div class="app-container">
-		<!-- Top App Bar -->
-		<header class="top-app-bar">
-			<span class="headline-small" data-i18n="app.title">RPG 解包器</span>
-			<div class="spacer"></div>
-			<div class="top-bar-control">
-				<md-icon-button id="langToggle" data-i18n-tooltip="tooltip.lang">
-					<md-icon>language</md-icon>
-				</md-icon-button>
-				<span class="top-bar-control-label" id="langLabel" data-i18n="label.lang">中文</span>
-			</div>
-			<div class="top-bar-control">
-				<md-icon-button id="themeToggle" data-i18n-tooltip="tooltip.theme">
-					<md-icon>brightness_7</md-icon>
-				</md-icon-button>
-				<span class="top-bar-control-label" id="themeLabel">切换暗色</span>
-			</div>
-		</header>
+      <!-- Main Content -->
+      <main class="main-content">
+        <!-- Mode Switcher -->
+        <div class="mode-switcher-container">
+          <md-tabs id="modeTabs">
+            <md-primary-tab id="tab-decrypt" aria-selected="true">
+              <span data-i18n="tab.decrypt">Decrypt</span>
+              <md-icon slot="icon">lock_open</md-icon>
+            </md-primary-tab>
+            <md-primary-tab id="tab-encrypt">
+              <span data-i18n="tab.encrypt">Encrypt</span>
+              <md-icon slot="icon">lock</md-icon>
+            </md-primary-tab>
+            <md-primary-tab id="tab-restore">
+              <span data-i18n="tab.restore">Restore</span>
+              <md-icon slot="icon">image_search</md-icon>
+            </md-primary-tab>
+          </md-tabs>
+        </div>
 
-		<!-- Main Content -->
-		<main class="main-content">
+        <!-- Action Area -->
+        <div class="action-area">
+          <section class="input-column">
+            <div id="dropZone" class="drop-zone">
+              <md-icon class="drop-icon">folder_open</md-icon>
+              <span class="title-large" data-i18n="drop.title">Drop Folder Here</span>
+              <span class="body-medium" data-i18n="drop.or">or</span>
+              <md-filled-button id="selectFolderBtn">
+                <md-icon slot="icon">create_new_folder</md-icon>
+                <span data-i18n="btn.selectFolder">Select Folder</span>
+              </md-filled-button>
+              <div class="secondary-actions">
+                <md-text-button id="selectFilesBtn">
+                  <span data-i18n="btn.selectFiles">Select Single Files</span>
+                </md-text-button>
+              </div>
+            </div>
+            <div class="queue-panel">
+              <div class="queue-header">
+                <span class="label-large" data-i18n="queue.title">队列</span>
+                <md-text-button id="clearQueueBtn" data-i18n="queue.clear">清空</md-text-button>
+              </div>
+              <div id="folderQueue" class="folder-queue" aria-live="polite"></div>
+            </div>
+          </section>
 
-			<!-- Mode Switcher -->
-			<div class="mode-switcher-container">
-				<md-tabs id="modeTabs">
-					<md-primary-tab id="tab-decrypt" aria-selected="true">
-						<span data-i18n="tab.decrypt">Decrypt</span>
-						<md-icon slot="icon">lock_open</md-icon>
-					</md-primary-tab>
-					<md-primary-tab id="tab-encrypt">
-						<span data-i18n="tab.encrypt">Encrypt</span>
-						<md-icon slot="icon">lock</md-icon>
-					</md-primary-tab>
-					<md-primary-tab id="tab-restore">
-						<span data-i18n="tab.restore">Restore</span>
-						<md-icon slot="icon">image_search</md-icon>
-					</md-primary-tab>
-				</md-tabs>
-			</div>
+          <!-- Settings Card (Context Aware) -->
+          <div class="settings-card">
+            <md-elevation></md-elevation>
+            <div class="settings-header">
+              <md-icon>settings</md-icon>
+              <span class="title-medium" data-i18n="card.settings">Settings</span>
+            </div>
 
-			<!-- Action Area -->
-			<div class="action-area">
-				<section class="input-column">
-					<div id="dropZone" class="drop-zone">
-						<md-icon class="drop-icon">folder_open</md-icon>
-						<span class="title-large" data-i18n="drop.title">Drop Folder Here</span>
-						<span class="body-medium" data-i18n="drop.or">or</span>
-						<md-filled-button id="selectFolderBtn">
-							<md-icon slot="icon">create_new_folder</md-icon>
-							<span data-i18n="btn.selectFolder">Select Folder</span>
-						</md-filled-button>
-						<div class="secondary-actions">
-							<md-text-button id="selectFilesBtn">
-								<span data-i18n="btn.selectFiles">Select Single Files</span>
-							</md-text-button>
-						</div>
-					</div>
-					<div class="queue-panel">
-						<div class="queue-header">
-							<span class="label-large" data-i18n="queue.title">队列</span>
-							<md-text-button id="clearQueueBtn" data-i18n="queue.clear">清空</md-text-button>
-						</div>
-						<div id="folderQueue" class="folder-queue" aria-live="polite"></div>
-					</div>
-				</section>
+            <div class="settings-content">
+              <!-- Decrypt/Encrypt Key -->
+              <div class="setting-row">
+                <md-outlined-text-field
+                  id="decryptCode"
+                  label="Decryption Key"
+                  data-i18n="label.decryptKey"
+                  type="text"
+                  class="full-width hidden"
+                >
+                  <md-icon-button
+                    slot="trailing-icon"
+                    id="detectKeyBtn"
+                    data-i18n-tooltip="btn.detectKey"
+                  >
+                    <md-icon>search</md-icon>
+                  </md-icon-button>
+                </md-outlined-text-field>
+                <md-icon-button class="help-btn hidden" id="helpKey" data-help="help.decryptKey">
+                  <md-icon>help_outline</md-icon>
+                </md-icon-button>
+              </div>
 
-				<!-- Settings Card (Context Aware) -->
-				<div class="settings-card">
-					<md-elevation></md-elevation>
-					<div class="settings-header">
-						<md-icon>settings</md-icon>
-						<span class="title-medium" data-i18n="card.settings">Settings</span>
-					</div>
+              <!-- Encrypt Target Version -->
+              <div id="encryptOptions" class="radio-group hidden">
+                <div class="group-header">
+                  <span class="label-large" data-i18n="label.targetVer">Target Version:</span>
+                  <md-icon-button class="help-btn" data-help="help.targetVer">
+                    <md-icon>help_outline</md-icon>
+                  </md-icon-button>
+                </div>
+                <label class="radio-label">
+                  <md-radio name="targetVer" value="mv" checked></md-radio>
+                  MV
+                </label>
+                <label class="radio-label">
+                  <md-radio name="targetVer" value="mz"></md-radio>
+                  MZ
+                </label>
+              </div>
 
-					<div class="settings-content">
-						<!-- Decrypt/Encrypt Key -->
-						<div class="setting-row">
-							<md-outlined-text-field id="decryptCode" label="Decryption Key" data-i18n="label.decryptKey"
-								type="text" class="full-width hidden">
-								<md-icon-button slot="trailing-icon" id="detectKeyBtn"
-									data-i18n-tooltip="btn.detectKey">
-									<md-icon>search</md-icon>
-								</md-icon-button>
-							</md-outlined-text-field>
-							<md-icon-button class="help-btn hidden" id="helpKey" data-help="help.decryptKey">
-								<md-icon>help_outline</md-icon>
-							</md-icon-button>
-						</div>
+              <!-- Header Options -->
+              <div class="header-options">
+                <label class="checkbox-label">
+                  <md-checkbox id="verifyHeader" checked></md-checkbox>
+                  <span data-i18n="check.verifyHeader">Verify/Add Fake Header</span>
+                </label>
+                <md-icon-button class="help-btn" data-help="help.fakeHeader">
+                  <md-icon>help_outline</md-icon>
+                </md-icon-button>
+              </div>
 
-						<!-- Encrypt Target Version -->
-						<div id="encryptOptions" class="radio-group hidden">
-							<div class="group-header">
-								<span class="label-large" data-i18n="label.targetVer">Target Version:</span>
-								<md-icon-button class="help-btn" data-help="help.targetVer">
-									<md-icon>help_outline</md-icon>
-								</md-icon-button>
-							</div>
-							<label class="radio-label">
-								<md-radio name="targetVer" value="mv" checked></md-radio>
-								MV
-							</label>
-							<label class="radio-label">
-								<md-radio name="targetVer" value="mz"></md-radio>
-								MZ
-							</label>
-						</div>
+              <!-- Output Mode -->
+              <div class="output-options">
+                <div class="group-header">
+                  <span class="label-large" data-i18n="label.outputMode">Output Mode:</span>
+                  <md-icon-button class="help-btn" data-help="help.outputMode">
+                    <md-icon>help_outline</md-icon>
+                  </md-icon-button>
+                </div>
+                <label class="radio-label">
+                  <md-radio name="outputMode" value="folder"></md-radio>
+                  <span data-i18n="radio.folder">Folder (Direct Write)</span>
+                </label>
+                <label class="radio-label">
+                  <md-radio name="outputMode" value="zip" checked></md-radio>
+                  <span data-i18n="radio.zip">ZIP Archive</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
 
-						<!-- Header Options -->
-						<div class="header-options">
-							<label class="checkbox-label">
-								<md-checkbox id="verifyHeader" checked></md-checkbox>
-								<span data-i18n="check.verifyHeader">Verify/Add Fake Header</span>
-							</label>
-							<md-icon-button class="help-btn" data-help="help.fakeHeader">
-								<md-icon>help_outline</md-icon>
-							</md-icon-button>
-						</div>
+        <!-- Progress & Actions -->
+        <div class="process-area">
+          <div class="info-row">
+            <span class="body-large" id="statusText" data-i18n="status.ready">Ready</span>
+            <span class="body-large" id="fileCount">0 files</span>
+          </div>
+          <md-linear-progress id="progressBar" value="0"></md-linear-progress>
 
-						<!-- Output Mode -->
-						<div class="output-options">
-							<div class="group-header">
-								<span class="label-large" data-i18n="label.outputMode">Output Mode:</span>
-								<md-icon-button class="help-btn" data-help="help.outputMode">
-									<md-icon>help_outline</md-icon>
-								</md-icon-button>
-							</div>
-							<label class="radio-label">
-								<md-radio name="outputMode" value="folder"></md-radio>
-								<span data-i18n="radio.folder">Folder (Direct Write)</span>
-							</label>
-							<label class="radio-label">
-								<md-radio name="outputMode" value="zip" checked></md-radio>
-								<span data-i18n="radio.zip">ZIP Archive</span>
-							</label>
-						</div>
-					</div>
-				</div>
-			</div>
+          <div class="fab-container">
+            <md-fab id="startBatchBtn" variant="primary" label="Start" data-i18n="btn.start">
+              <md-icon slot="icon">play_arrow</md-icon>
+            </md-fab>
+          </div>
+        </div>
 
-			<!-- Progress & Actions -->
-			<div class="process-area">
-				<div class="info-row">
-					<span class="body-large" id="statusText" data-i18n="status.ready">Ready</span>
-					<span class="body-large" id="fileCount">0 files</span>
-				</div>
-				<md-linear-progress id="progressBar" value="0"></md-linear-progress>
+        <!-- Results Area -->
+        <div class="results-area">
+          <details class="log-details">
+            <summary>
+              <span class="label-large" data-i18n="label.log">Process Log</span>
+              <md-icon>expand_more</md-icon>
+            </summary>
+            <div class="log-content">
+              <pre id="batchLog">Waiting for action...</pre>
+            </div>
+          </details>
+        </div>
+      </main>
+    </div>
 
-				<div class="fab-container">
-					<md-fab id="startBatchBtn" variant="primary" label="Start" data-i18n="btn.start">
-						<md-icon slot="icon">play_arrow</md-icon>
-					</md-fab>
-				</div>
-			</div>
+    <!-- Help Dialog -->
+    <md-dialog id="helpDialog">
+      <div slot="headline" data-i18n="help.title">Help</div>
+      <div slot="content" id="helpContent">
+        <!-- Content injected by JS -->
+      </div>
+      <div slot="actions">
+        <md-text-button id="closeHelpBtn" data-i18n="help.close">Close</md-text-button>
+      </div>
+    </md-dialog>
 
-			<!-- Results Area -->
-			<div class="results-area">
-				<details class="log-details">
-					<summary>
-						<span class="label-large" data-i18n="label.log">Process Log</span>
-						<md-icon>expand_more</md-icon>
-					</summary>
-					<div class="log-content">
-						<pre id="batchLog">Waiting for action...</pre>
-					</div>
-				</details>
+    <!-- Hidden Inputs -->
+    <input type="file" id="folderInput" webkitdirectory directory multiple style="display: none" />
+    <input type="file" id="fileInput" multiple style="display: none" />
+    <input type="file" id="systemFileDetect" accept=".json,.rpgmvp,.png_" style="display: none" />
 
-			</div>
-
-		</main>
-	</div>
-
-	<!-- Help Dialog -->
-	<md-dialog id="helpDialog">
-		<div slot="headline" data-i18n="help.title">Help</div>
-		<div slot="content" id="helpContent">
-			<!-- Content injected by JS -->
-		</div>
-		<div slot="actions">
-			<md-text-button id="closeHelpBtn" data-i18n="help.close">Close</md-text-button>
-		</div>
-	</md-dialog>
-
-	<!-- Hidden Inputs -->
-	<input type="file" id="folderInput" webkitdirectory directory multiple style="display: none;">
-	<input type="file" id="fileInput" multiple style="display: none;">
-	<input type="file" id="systemFileDetect" accept=".json,.rpgmvp,.png_" style="display: none;">
-
-	<script type="module" src="/src/batch.ts"></script>
-
-</body>
-
+    <script type="module" src="/src/batch.ts"></script>
+  </body>
 </html>

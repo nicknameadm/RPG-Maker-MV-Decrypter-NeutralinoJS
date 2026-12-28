@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --fetch-timeout=15000 --fetch-retries=0
 
-      - name: Build embedded standalone app
+      - name: Check format, run tests, and build embedded standalone app
         run: npm run build
 
       - name: Stage executable
