@@ -1,6 +1,6 @@
 # Source module audit
 
-Audit scope: all TypeScript source files under `src/` (44 files), reviewed on 2026-12-22. The application entry point is `src/batch.ts`, referenced by `index.html`; `src/workers/worker-entry.ts` is the worker entry point created by the batch orchestrator.
+Audit scope: all TypeScript source files under `src/` (44 files), reviewed on 2026-12-22; now 45 files after `src/ui/icon.ts` was added in v1.4.6. The application entry point is `src/batch.ts`, referenced by `index.html`; `src/workers/worker-entry.ts` is the worker entry point created by the batch orchestrator.
 
 ## Module responsibilities and boundaries
 
@@ -14,7 +14,7 @@ Audit scope: all TypeScript source files under `src/` (44 files), reviewed on 20
 | `workers` | Worker pool/runner lifecycle, batch orchestration, preflight, completion, and worker output handling. | Depends on domain, core, input preparation, and output operations; does not import UI or controllers. |
 | `ui` | DOM event bindings, rendering, appearance, localization, queue presentation/actions, and UI controllers. | Depends on domain/core types; no imports from workers, controllers, platform, input, or output. |
 | `controllers` | Application composition: connects domain state, UI, input, platform, worker orchestration, and output. | This is the composition root and may depend on the above modules. Repeated key-detection result wiring was extracted into `detectSelectedKey()` in this audit. |
-| `src/batch.ts` | Vite/Neutralino application bootstrap and stylesheet entry. | Imports the platform bootstrap and controller entry; referenced by `index.html`. |
+| `src/batch.ts` | Vite/Neutralino application bootstrap and stylesheet entry. | Imports the platform bootstrap, controller entry, and the icon element (`src/ui/icon.ts`); referenced by `index.html`. |
 
 ## Confirmed findings and disposition
 
@@ -30,7 +30,7 @@ Audit scope: all TypeScript source files under `src/` (44 files), reviewed on 20
 - Export/function references were searched across `src`, `tests`, and build/config files. Entrypoints are referenced by HTML or worker creation; shared helpers have call sites or focused tests. No additional unreferenced exported implementation was confirmed in this pass.
 - Dependency checks covered imports per module, including domain-to-application, core-to-application, UI-to-controller/worker/platform/input/output, worker-to-UI/controller, and output-to-worker directions. The checks found no remaining matches for those prohibited directions.
 - Automated verification after the audit changes: `npm test` (41 passing), `npm run typecheck`, `git diff --check`, and `npm run build`.
-- Build caveats: Vite reports the main JS chunk above 500 kB; Neutralino packaging emits three `.note` section offset warnings. The build still completes and produces `dist`.
+- Build notes: Neutralino packaging emits three `.note` section offset warnings; the build still completes and produces `dist`. The Vite warning about a main JS chunk above 500 kB, observed during the audit, was resolved in v1.4.6.
 
 ## Boundary-effect assessment
 
