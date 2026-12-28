@@ -19,7 +19,7 @@ export class AppearanceController {
   private systemTheme?: MediaQueryList;
   private preference: AppTheme = 'system';
   private readonly options: AppearanceOptions;
-  private readonly onSystemChange = (event: MediaQueryListEvent): void => {
+  private readonly onSystemChange = (): void => {
     if (this.preference === 'system') this.render();
   };
 

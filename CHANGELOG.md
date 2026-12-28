@@ -1,3 +1,10 @@
+## v1.4.8
+
+- 将主题初始化脚本从 `public/theme-init.js` 迁移为 `src/theme-init.ts`，通过 Vite 插件编译后内联到 `<head>` 中同步执行，保持首屏主题不闪烁。
+- 将 `vite.config.js` 改写为 `vite.config.ts`，新增 `tsconfig.node.json` 和 `@types/node`，将构建配置纳入 TypeScript 类型检查。
+- 收紧 `tsconfig.json`：移除 `allowJs`、`checkJs` 及 `.js` 文件包含等历史配置，启用与资源工坊一致的 `useDefineForClassFields`、`resolveJsonModule`、`isolatedModules`、`verbatimModuleSyntax`、`noUnusedLocals`、`noUnusedParameters`、`noFallthroughCasesInSwitch` 检查，并补充 `DOM.Iterable` 类型库。
+- 移除 `AppearanceController` 系统主题监听回调中未使用的参数。
+
 ## v1.4.7
 
 - 修复原生窗口启动闪烁，并在主题、语言和界面初始化完成后显示主窗口；修正 `window.show` 原生 API 权限配置，避免窗口隐藏后无法恢复。
