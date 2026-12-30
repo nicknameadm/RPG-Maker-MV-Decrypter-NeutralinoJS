@@ -214,7 +214,11 @@ function initBatch() {
 
   // Native windows start hidden so the first visible frame already has its
   // saved theme and language applied. Browser builds remain immediately visible.
-  if (isNative) void Neutralino.window.show();
+  if (isNative) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => void Neutralino.window.show());
+    });
+  }
 }
 
 async function loadDroppedNativeFiles(dataTransfer: DataTransfer | null) {
